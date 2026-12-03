@@ -3,6 +3,7 @@ import {
   computeLinearTrendParams,
   getMovingAverageSeriesView,
 } from './movingAverages.ts';
+import { formatPmcName } from './format.ts';
 import {
   ComponentDiagnostic,
   MovingAverageOrder,
@@ -19,10 +20,6 @@ import {
 function roundTo(value: number, decimals = 4): number {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
-}
-
-function formatPmcName(order: MovingAverageOrder): string {
-  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
 }
 
 function variance(values: number[]): number {

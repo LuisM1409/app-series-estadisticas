@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -15,6 +15,7 @@ import {
   SeriesPatternClassification,
   TimeSeriesDataset,
 } from '../../engine/types.ts';
+import { formatPmcName } from '../../engine/format.ts';
 import { getMovingAverageSeriesView } from '../../engine/movingAverages.ts';
 import { classifyMovingAverageSeries, getDominantPattern } from '../../engine/statistics.ts';
 import { ORDER_COLORS, PeriodFilterBar } from '../common/PeriodFilterBar.tsx';
@@ -25,9 +26,15 @@ interface SeriesComparisonChartProps {
   diagnosis: PatternDiagnosis;
   selectedOrders: MovingAverageOrder[];
   onToggleOrder: (order: MovingAverageOrder) => void;
+  maMode: ChartMaMode;
+  onMaModeChange: (mode: ChartMaMode) => void;
+  showTrend: boolean;
+  onShowTrendChange: (next: boolean) => void;
+  showForecast: boolean;
+  onShowForecastChange: (next: boolean) => void;
 }
 
-type ChartMaMode = 'pms' | 'pmc' | 'both';
+export type ChartMaMode = 'pms' | 'pmc' | 'both';
 
 interface SeriesClassificationBadge {
   key: string;
@@ -54,21 +61,19 @@ interface ChartDatum {
   forecast6?: number | null;
 }
 
-function formatPmcName(order: MovingAverageOrder): string {
-  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
-}
-
 export function SeriesComparisonChart({
   dataset,
   maResult,
   diagnosis,
   selectedOrders,
   onToggleOrder,
+  maMode,
+  onMaModeChange,
+  showTrend,
+  onShowTrendChange,
+  showForecast,
+  onShowForecastChange,
 }: SeriesComparisonChartProps) {
-  const [maMode, setMaMode] = useState<ChartMaMode>('pms');
-  const [showTrend, setShowTrend] = useState<boolean>(true);
-  const [showForecast, setShowForecast] = useState<boolean>(true);
-
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
   const pmsSeries = {
     3: getMovingAverageSeriesView(maResult, 'pms', 3),
@@ -180,7 +185,7 @@ export function SeriesComparisonChart({
             <button
               key={item.id}
               type="button"
-              onClick={() => setMaMode(item.id)}
+              onClick={() => onMaModeChange(item.id)}
               className={`interactive-control rounded-lg px-2.5 py-1 text-xs font-semibold ${
                 maMode === item.id
                   ? 'bg-elevated text-primary border border-strong'
@@ -205,7 +210,7 @@ export function SeriesComparisonChart({
             <input
               type="checkbox"
               checked={showTrend}
-              onChange={(e) => setShowTrend(e.target.checked)}
+              onChange={(e) => onShowTrendChange(e.target.checked)}
               className="h-3.5 w-3.5 rounded accent-[var(--accent)]"
             />
             <span>Tendencia OLS</span>
@@ -215,7 +220,7 @@ export function SeriesComparisonChart({
               <input
                 type="checkbox"
                 checked={showForecast}
-                onChange={(e) => setShowForecast(e.target.checked)}
+                onChange={(e) => onShowForecastChange(e.target.checked)}
                 className="h-3.5 w-3.5 rounded accent-[var(--accent)]"
               />
               <span>Pronóstico t+1</span>

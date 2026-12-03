@@ -5,6 +5,13 @@ import {
   MovingAverageResult,
   TimeSeriesDataset,
 } from '../../engine/types.ts';
+import {
+  formatAverageCell,
+  formatDeviationCell,
+  formatDeviationHeader,
+  formatPmcName,
+  formatRawValue,
+} from '../../engine/format.ts';
 import { getMovingAverageSeriesView } from '../../engine/movingAverages.ts';
 import { ORDER_COLORS, PeriodFilterBar } from '../common/PeriodFilterBar.tsx';
 
@@ -13,38 +20,23 @@ interface MovingAverageTablesProps {
   maResult: MovingAverageResult;
   selectedOrders: MovingAverageOrder[];
   onToggleOrder: (order: MovingAverageOrder) => void;
+  showDeviations: boolean;
+  onToggleShowDeviations: (next: boolean) => void;
 }
 
 type TableMode = 'pms' | 'pmc';
 type PmsAlignment = 'end' | 'forecast';
-
-function formatCell(val: number | null, decimals = 2): string {
-  if (val === null || !Number.isFinite(val)) return '—';
-  return val.toLocaleString('es-ES', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
-
-function formatRaw(val: number): string {
-  return val.toLocaleString('es-ES', {
-    maximumFractionDigits: 2,
-  });
-}
-
-function formatPmcName(order: MovingAverageOrder): string {
-  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
-}
 
 export function MovingAverageTables({
   dataset,
   maResult,
   selectedOrders,
   onToggleOrder,
+  showDeviations,
+  onToggleShowDeviations,
 }: MovingAverageTablesProps) {
   const [tableMode, setTableMode] = useState<TableMode>('pms');
   const [pmsAlignment, setPmsAlignment] = useState<PmsAlignment>('end');
-  const [showDeviations, setShowDeviations] = useState<boolean>(true);
   const [showEvenWindows, setShowEvenWindows] = useState<boolean>(false);
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
@@ -133,7 +125,7 @@ export function MovingAverageTables({
               <input
                 type="checkbox"
                 checked={showDeviations}
-                onChange={(e) => setShowDeviations(e.target.checked)}
+                onChange={(e) => onToggleShowDeviations(e.target.checked)}
                 className="h-4 w-4 rounded border-strong accent-[var(--accent)]"
               />
               <span>Mostrar desviación (Y_t − PMC)</span>
@@ -232,7 +224,7 @@ export function MovingAverageTables({
                                 key={`h-dev-${order}`}
                                 className="px-3 py-3 text-right whitespace-nowrap text-muted/80"
                               >
-                                Y−{formatPmcName(order)}
+                                {formatDeviationHeader(order)}
                               </th>,
                             );
                           }
@@ -253,7 +245,7 @@ export function MovingAverageTables({
                         {row.label}
                       </td>
                       <td className="sticky left-[108px] sm:left-[126px] z-10 bg-elevated px-3 py-2.5 border-r border-strong text-right font-semibold text-primary whitespace-nowrap">
-                        {formatRaw(row.value)}
+                        {formatRawValue(row.value)}
                       </td>
 
                       {tableMode === 'pms'
@@ -269,7 +261,7 @@ export function MovingAverageTables({
                                   val === null ? 'text-muted/40' : 'text-primary'
                                 }`}
                               >
-                                {formatCell(val)}
+                                {formatAverageCell(val)}
                               </td>
                             );
                           })
@@ -283,7 +275,7 @@ export function MovingAverageTables({
                                   val === null ? 'text-muted/40' : 'text-primary'
                                 }`}
                               >
-                                {formatCell(val)}
+                                {formatAverageCell(val)}
                               </td>,
                             ];
                             if (showDeviations) {
@@ -301,9 +293,7 @@ export function MovingAverageTables({
                                     opacity: dev === null ? 0.4 : 1,
                                   }}
                                 >
-                                  {dev === null
-                                    ? '—'
-                                    : `${dev >= 0 ? '+' : ''}${formatCell(dev)}`}
+                                  {formatDeviationCell(dev)}
                                 </td>,
                               );
                             }
@@ -329,7 +319,7 @@ export function MovingAverageTables({
                           key={`forecast-${order}`}
                           className="px-4 py-3 text-right text-accent whitespace-nowrap"
                         >
-                          {formatCell(maResult.accuracy[order].nextForecast)}
+                          {formatAverageCell(maResult.accuracy[order].nextForecast)}
                         </td>
                       ))}
                     </tr>
@@ -366,7 +356,7 @@ export function MovingAverageTables({
                         <div>
                           <span className="block text-[10px] text-muted">Pron. t+1</span>
                           <span className="font-semibold text-accent">
-                            {formatCell(metrics.nextForecast)}
+                            {formatAverageCell(metrics.nextForecast)}
                           </span>
                         </div>
                         <div>
@@ -377,11 +367,11 @@ export function MovingAverageTables({
                         </div>
                         <div>
                           <span className="block text-[10px] text-muted">MAD</span>
-                          <span className="text-primary">{formatCell(metrics.mad)}</span>
+                          <span className="text-primary">{formatAverageCell(metrics.mad)}</span>
                         </div>
                         <div>
                           <span className="block text-[10px] text-muted">MSE</span>
-                          <span className="text-primary">{formatCell(metrics.mse)}</span>
+                          <span className="text-primary">{formatAverageCell(metrics.mse)}</span>
                         </div>
                       </div>
                     </div>
@@ -453,7 +443,7 @@ export function MovingAverageTables({
                                         : 'font-semibold text-primary'
                                     }
                                   >
-                                    {formatCell(value)}
+                                    {formatAverageCell(value)}
                                   </span>
                                 </div>
                               );

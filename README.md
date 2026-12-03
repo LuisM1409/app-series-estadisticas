@@ -10,6 +10,7 @@ El flujo principal de IA usa el backend desplegado en Render:
 
 - **IA en la nube**: el navegador envía el enunciado al backend de Render. La API key permanece únicamente en el servidor.
 - **Manual offline**: el usuario pega valores numéricos separados por comas, espacios o saltos de línea. Los cálculos, tablas, gráficas y diagnóstico heurístico se ejecutan localmente sin llamar a la IA.
+- **Exportación Word (.docx)**: desde **Gráficas** se genera localmente un reporte con la tabla PMC activa, las gráficas capturadas, la clasificación coloreada por serie y un resumen interpretativo. En web descarga el archivo y en Android lo comparte mediante Capacitor.
 
 ## Arquitectura
 
@@ -18,6 +19,7 @@ El flujo principal de IA usa el backend desplegado en Render:
   - `statistics.ts`: regresión OLS, ACF, periodograma, fuerza estacional/cíclica, residuales y clasificación heurística local.
   - `manualSeries.ts`: parser de entrada manual y generación determinista de etiquetas.
 - `src/services/api.ts`: cliente HTTP del backend en Render, timeout de 60 segundos con `AbortController` y errores normalizados.
+- `src/services/docxReport.ts`, `chartCapture.ts`, `reportDelivery.ts`: generación del reporte Word, captura PNG de las gráficas y entrega mediante descarga web o compartir de Capacitor.
 - `src/components/summary/ManualEntryPanel.tsx`: formulario offline con selección de órdenes de promedios móviles.
 - `server/`: proxy Express + Zod. Endpoints `GET /api/health`, `POST /api/analyze/parse` y `POST /api/analyze/classify`.
 
@@ -81,6 +83,7 @@ Si modificas código React, vuelve a ejecutar `npm run build` y `npx cap sync an
 3. En **IA en la nube**, pega un enunciado y pulsa **Extraer datos con IA**.
 4. En **Manual offline**, pega por ejemplo `142, 151, 168, 159, 176, 184`, selecciona los órdenes y pulsa **Calcular offline (sin IA)**.
 5. Revisa las pestañas **Tablas** y **Gráficas**. Ambas rutas usan el mismo motor determinista.
+6. En **Gráficas**, pulsa **Exportar DOCX** para generar el reporte Word con tabla PMC, gráficas y clasificación.
 
 Comprobación directa del backend:
 

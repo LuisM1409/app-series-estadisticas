@@ -48,6 +48,11 @@ function serializeDataset(ds: TimeSeriesDataset | null): string {
   });
 }
 
+function buildManualStatement(dataset: TimeSeriesDataset): string {
+  const values = dataset.points.map((point) => `${point.label}: ${point.value}`).join(', ');
+  return `Serie ingresada manualmente: ${dataset.title}. ${dataset.points.length} periodos de tipo ${dataset.periodType}, expresados en ${dataset.unit}. Datos registrados: ${values}.`;
+}
+
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const saved = localStorage.getItem('chronos-theme');
@@ -69,6 +74,8 @@ export function App() {
   const [diagnosis, setDiagnosis] = useState<PatternDiagnosis | null>(null);
 
   const [selectedOrders, setSelectedOrders] = useState<MovingAverageOrder[]>([3, 4, 5, 6]);
+  const [showDeviations, setShowDeviations] = useState<boolean>(true);
+  const [calculatedStatement, setCalculatedStatement] = useState<string>('');
 
   const [isParsing, setIsParsing] = useState<boolean>(false);
   const [isClassifying, setIsClassifying] = useState<boolean>(false);
@@ -183,7 +190,7 @@ export function App() {
 
   const runAnalysisForDataset = async (
     target: TimeSeriesDataset,
-    options: { queryAiDiagnosis: boolean },
+    options: { queryAiDiagnosis: boolean; statement?: string },
   ) => {
     const cleaned: TimeSeriesDataset = {
       title: target.title.trim(),
@@ -204,6 +211,7 @@ export function App() {
     setMaResult(nextMa);
     setStatistics(nextStats);
     setDiagnosis(nextStats.heuristicDiagnosis);
+    setCalculatedStatement(options.statement ?? promptText);
     setClassifyError(null);
 
     const shouldCallAi = options.queryAiDiagnosis;
@@ -255,6 +263,7 @@ export function App() {
     setDraftSourceLabel(`Ejemplo · ${preset.shortLabel}`);
     await runAnalysisForDataset(cloned, {
       queryAiDiagnosis: inputMode === 'ai' && Boolean(health?.aiConfigured),
+      statement: preset.prompt,
     });
   };
 
@@ -283,7 +292,10 @@ export function App() {
     setDraftDataset(cloned);
     setDraftSourceLabel('Manual offline');
     setSelectedOrders(orders);
-    await runAnalysisForDataset(cloned, { queryAiDiagnosis: false });
+    await runAnalysisForDataset(cloned, {
+      queryAiDiagnosis: false,
+      statement: buildManualStatement(cloned),
+    });
   };
 
   return (
@@ -329,6 +341,7 @@ export function App() {
               if (draftDataset) {
                 void runAnalysisForDataset(draftDataset, {
                   queryAiDiagnosis: inputMode === 'ai' && Boolean(health?.aiConfigured),
+                  statement: promptText,
                 });
               }
             }}
@@ -355,6 +368,8 @@ export function App() {
               maResult={maResult}
               selectedOrders={selectedOrders}
               onToggleOrder={handleToggleOrder}
+              showDeviations={showDeviations}
+              onToggleShowDeviations={setShowDeviations}
             />
           ) : (
             <EmptyState
@@ -380,8 +395,13 @@ export function App() {
               classifyError={classifyError}
               onDismissClassifyError={() => setClassifyError(null)}
               onRefreshAiDiagnosis={() => {
-                void runAnalysisForDataset(calculatedDataset, { queryAiDiagnosis: true });
+                void runAnalysisForDataset(calculatedDataset, {
+                  queryAiDiagnosis: true,
+                  statement: calculatedStatement || promptText,
+                });
               }}
+              statementText={calculatedStatement || promptText}
+              includeDeviations={showDeviations}
             />
           ) : (
             <EmptyState
