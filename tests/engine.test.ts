@@ -141,7 +141,7 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     }
   });
 
-  it('expone la misma cobertura y valores PMS/PMC para ordenes pares en 12 periodos', () => {
+  it('mantiene PMS de arrastre y aplica PMC simple alineada en ordenes pares', () => {
     const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     const points = toPoints([100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210]).map(
       (point, index) => ({ ...point, label: months[index] }),
@@ -151,28 +151,40 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     const pms4 = getMovingAverageSeriesView(res, 'pms', 4);
     const pmc4 = getMovingAverageSeriesView(res, 'pmc', 4);
     expect(pms4.valueCount).toBe(9);
+    expect(res.accuracy[4].sampleCount).toBe(8);
     expect(pmc4.valueCount).toBe(9);
-    expect(pms4.rows.map((row) => row.value)).toEqual(pmc4.rows.map((row) => row.value));
-    expect(pms4.rows[pms4.firstValueIndex!].label).toBe('Mar');
-    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Nov');
+    expect(res.intermediateEvenMAs[4]).toHaveLength(9);
+    expect(res.intermediateEvenMAs[4][8].spanLabel).toBe('Sep – Dic');
+    expect(res.intermediateEvenMAs[4][8].centerPosition).toBe(11);
+    expect(pms4.rows.map((row) => row.value)).toEqual(res.rows.map((row) => row.smaEnd[4]));
+    expect(pmc4.rows.map((row) => row.value)).toEqual(res.rows.map((row) => row.cma[4]));
+    expect(pms4.rows[pms4.firstValueIndex!].label).toBe('Abr');
+    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Dic');
     expect(pmc4.rows[pmc4.firstValueIndex!].label).toBe('Mar');
     expect(pmc4.rows[pmc4.lastValueIndex!].label).toBe('Nov');
     expect(pmc4.rows[0].value).toBeNull();
     expect(pmc4.rows[1].value).toBeNull();
+    expect(pmc4.rows[10].value).toBe(195);
     expect(pmc4.rows[11].value).toBeNull();
 
     const pms6 = getMovingAverageSeriesView(res, 'pms', 6);
     const pmc6 = getMovingAverageSeriesView(res, 'pmc', 6);
     expect(pms6.valueCount).toBe(7);
+    expect(res.accuracy[6].sampleCount).toBe(6);
     expect(pmc6.valueCount).toBe(7);
-    expect(pms6.rows.map((row) => row.value)).toEqual(pmc6.rows.map((row) => row.value));
-    expect(pms6.rows[pms6.firstValueIndex!].label).toBe('Abr');
-    expect(pms6.rows[pms6.lastValueIndex!].label).toBe('Oct');
+    expect(res.intermediateEvenMAs[6]).toHaveLength(7);
+    expect(res.intermediateEvenMAs[6][6].spanLabel).toBe('Jul – Dic');
+    expect(res.intermediateEvenMAs[6][6].centerPosition).toBe(10);
+    expect(pms6.rows.map((row) => row.value)).toEqual(res.rows.map((row) => row.smaEnd[6]));
+    expect(pmc6.rows.map((row) => row.value)).toEqual(res.rows.map((row) => row.cma[6]));
+    expect(pms6.rows[pms6.firstValueIndex!].label).toBe('Jun');
+    expect(pms6.rows[pms6.lastValueIndex!].label).toBe('Dic');
     expect(pmc6.rows[pmc6.firstValueIndex!].label).toBe('Abr');
     expect(pmc6.rows[pmc6.lastValueIndex!].label).toBe('Oct');
     expect(pmc6.rows[0].value).toBeNull();
     expect(pmc6.rows[1].value).toBeNull();
     expect(pmc6.rows[2].value).toBeNull();
+    expect(pmc6.rows[9].value).toBe(185);
     expect(pmc6.rows[10].value).toBeNull();
     expect(pmc6.rows[11].value).toBeNull();
   });

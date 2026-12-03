@@ -275,20 +275,17 @@ export function computeAllMovingAverages(points: TimeSeriesPoint[]): MovingAvera
 /**
  * Canonical full-row view for one moving-average series. Every table, panel,
  * chart badge and classifier reads coverage and values through this selector.
- * Even orders use the centered simple series for both PMS and PMC so the two
- * table modes expose exactly the same values on exactly the same rows.
  */
 export function getMovingAverageSeriesView(
   result: MovingAverageResult,
   mode: MovingAverageSeriesMode,
   order: MovingAverageOrder,
 ): MovingAverageSeriesView {
-  const useCenteredSeries = mode === 'pmc' || order % 2 === 0;
   const rows = result.rows.map((row) => ({
     index: row.index,
     periodNumber: row.periodNumber,
     label: row.label,
-    value: useCenteredSeries ? row.cma[order] : row.smaEnd[order],
+    value: mode === 'pms' ? row.smaEnd[order] : row.cma[order],
   }));
   const populated = rows.filter((row) => row.value !== null);
 
