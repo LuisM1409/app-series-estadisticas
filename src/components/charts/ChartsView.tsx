@@ -7,6 +7,7 @@ import {
 } from '../../engine/types.ts';
 import { ApiRequestError } from '../../services/api.ts';
 import { ErrorAlert } from '../common/ErrorAlert.tsx';
+import { ServerWakeNotice } from '../common/ServerWakeNotice.tsx';
 import { DeviationResidualsChart } from './DeviationResidualsChart.tsx';
 import { PatternDiagnosisPanel } from './PatternDiagnosisPanel.tsx';
 import { SeriesComparisonChart } from './SeriesComparisonChart.tsx';
@@ -38,6 +39,8 @@ export function ChartsView({
 }: ChartsViewProps) {
   return (
     <div className="space-y-6">
+      {isClassifying && <ServerWakeNotice context='classify' />}
+
       <SeriesComparisonChart
         dataset={dataset}
         maResult={maResult}
@@ -48,7 +51,11 @@ export function ChartsView({
       <DeviationResidualsChart maResult={maResult} statistics={statistics} />
 
       {classifyError && (
-        <ErrorAlert error={classifyError} onDismiss={onDismissClassifyError} />
+        <ErrorAlert
+          error={classifyError}
+          onDismiss={onDismissClassifyError}
+          onRetry={onRefreshAiDiagnosis}
+        />
       )}
 
       <PatternDiagnosisPanel

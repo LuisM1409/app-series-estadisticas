@@ -1,18 +1,18 @@
 import {
   ArrowRight,
   BarChart3,
-  Cpu,
-  PenSquare,
   Sparkles,
   Table2,
   TrendingDown,
   TrendingUp,
   Minus,
+  WifiOff,
   Zap,
 } from 'lucide-react';
 import { EXAMPLE_PRESETS } from '../../engine/presets.ts';
 import {
   ExamplePreset,
+  MovingAverageOrder,
   MovingAverageResult,
   PatternDiagnosis,
   SeriesStatistics,
@@ -22,17 +22,26 @@ import { ApiRequestError } from '../../services/api.ts';
 import { AnalysisSkeleton } from '../common/AnalysisSkeleton.tsx';
 import { ErrorAlert } from '../common/ErrorAlert.tsx';
 import { GridPattern } from '../react-bits/GridPattern.tsx';
+import { ServerWakeNotice } from '../common/ServerWakeNotice.tsx';
 import { SplitText } from '../react-bits/SplitText.tsx';
 import { SpotlightCard } from '../react-bits/SpotlightCard.tsx';
 import { ActiveTab } from '../layout/MobileShell.tsx';
 import { EditableSeriesPanel } from './EditableSeriesPanel.tsx';
+import { ManualEntryPanel } from './ManualEntryPanel.tsx';
+
+export type InputMode = 'ai' | 'manual';
 
 interface SummaryViewProps {
+  inputMode: InputMode;
+  onInputModeChange: (mode: InputMode) => void;
   promptText: string;
   onPromptChange: (value: string) => void;
   onExtractWithAi: () => void;
+  onRetryExtract: () => void;
   onLoadPresetDirect: (preset: ExamplePreset) => void;
   onStartManualEntry: () => void;
+  selectedOrders: MovingAverageOrder[];
+  onManualSubmit: (dataset: TimeSeriesDataset, orders: MovingAverageOrder[]) => void;
   isParsing: boolean;
   isClassifying: boolean;
   error: ApiRequestError | Error | null;
@@ -60,11 +69,16 @@ function formatNum(value: number | null, decimals = 2): string {
 }
 
 export function SummaryView({
+  inputMode,
+  onInputModeChange,
   promptText,
   onPromptChange,
   onExtractWithAi,
+  onRetryExtract,
   onLoadPresetDirect,
   onStartManualEntry,
+  selectedOrders,
+  onManualSubmit,
   isParsing,
   isClassifying,
   error,
@@ -101,7 +115,7 @@ export function SummaryView({
               Motor estadístico + IA estructurada
             </span>
             <h1 className="text-xl font-bold text-primary sm:text-2xl">
-              <SplitText text="Series de tiempo desde texto libre" />
+              <SplitText text="Series de tiempo desde texto o datos" />
             </h1>
             <p className="text-xs sm:text-sm leading-relaxed text-muted">
               Pega un enunciado con cifras temporales, valida o ajusta los datos extraídos y obtén
@@ -115,8 +129,8 @@ export function SummaryView({
               onClick={onStartManualEntry}
               className="interactive-control inline-flex items-center gap-1.5 rounded-xl border border-subtle bg-surface px-3 py-2 text-xs font-medium text-primary hover:border-strong"
             >
-              <PenSquare className="h-3.5 w-3.5 text-muted" strokeWidth={1.5} />
-              Entrada manual
+              <WifiOff className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
+              Modo manual offline
             </button>
           </div>
         </div>
@@ -124,6 +138,48 @@ export function SummaryView({
 
       {/* Free-text Prompt Input + Quick Examples */}
       <section className="hard-edge-card rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Modo de entrada de datos"
+            className="inline-flex self-start rounded-xl border border-subtle bg-surface p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === 'ai'}
+              onClick={() => onInputModeChange('ai')}
+              className={`interactive-control inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                inputMode === 'ai'
+                  ? 'border border-strong bg-elevated text-primary'
+                  : 'border border-transparent text-muted hover:text-primary'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
+              IA en la nube
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === 'manual'}
+              onClick={() => onInputModeChange('manual')}
+              className={`interactive-control inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                inputMode === 'manual'
+                  ? 'border border-strong bg-elevated text-primary'
+                  : 'border border-transparent text-muted hover:text-primary'
+              }`}
+            >
+              <WifiOff className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
+              Manual offline
+            </button>
+          </div>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            {inputMode === 'ai' ? 'Render / puede despertar' : 'Sin red / calculo local'}
+          </p>
+        </div>
+
+        {inputMode === 'ai' && (
+          <>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
@@ -196,6 +252,17 @@ export function SummaryView({
             {isParsing ? 'Extrayendo con IA…' : 'Extraer datos con IA'}
           </button>
         </div>
+          </>
+        )}
+
+        {inputMode === 'manual' && (
+          <ManualEntryPanel
+            initialDataset={draftDataset}
+            initialOrders={selectedOrders}
+            isCalculating={isClassifying}
+            onSubmit={onManualSubmit}
+          />
+        )}
       </section>
 
       {/* Error Alert */}
@@ -203,12 +270,18 @@ export function SummaryView({
         <ErrorAlert
           error={error}
           onDismiss={onDismissError}
+          onRetry={onRetryExtract}
           onManualEntry={onStartManualEntry}
         />
       )}
 
       {/* Skeleton when extracting */}
-      {isParsing && <AnalysisSkeleton mode="parsing" />}
+      {isParsing && (
+        <div className="space-y-3">
+          <ServerWakeNotice context="parse" onUseManual={onStartManualEntry} />
+          <AnalysisSkeleton mode="parsing" />
+        </div>
+      )}
 
       {/* Editable Extracted Review Panel */}
       {!isParsing && draftDataset && (
@@ -224,21 +297,7 @@ export function SummaryView({
         />
       )}
 
-      {isClassifying && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="hard-edge-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2">
-            <Cpu className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
-            <span className="font-mono text-[11px] text-muted">
-              Resultados locales listos · la IA está revisando los componentes…
-            </span>
-          </div>
-          <span className="skeleton-shimmer h-1.5 w-24 rounded-full" />
-        </div>
-      )}
+      {isClassifying && <ServerWakeNotice context="classify" />}
 
       {/* Executive Summary after Calculation */}
       {calculatedDataset && statistics && maResult && diagnosis && (

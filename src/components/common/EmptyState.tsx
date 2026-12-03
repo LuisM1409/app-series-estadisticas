@@ -36,7 +36,7 @@ export function EmptyState({
           }}
         >
           <Sparkles className="h-4 w-4" strokeWidth={1.5} />
-          Ir a Resumen / IA
+          Ir a entrada de datos
         </button>
         {onLoadDefaultExample && (
           <button

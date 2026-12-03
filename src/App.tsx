@@ -5,7 +5,7 @@ import Lenis from 'lenis';
 import { ChartsView } from './components/charts/ChartsView.tsx';
 import { EmptyState } from './components/common/EmptyState.tsx';
 import { ActiveTab, MobileShell } from './components/layout/MobileShell.tsx';
-import { SummaryView } from './components/summary/SummaryView.tsx';
+import { InputMode, SummaryView } from './components/summary/SummaryView.tsx';
 import { MovingAverageTables } from './components/tables/MovingAverageTables.tsx';
 import { computeAllMovingAverages } from './engine/movingAverages.ts';
 import { EXAMPLE_PRESETS } from './engine/presets.ts';
@@ -58,6 +58,7 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
 
   const [promptText, setPromptText] = useState<string>(EXAMPLE_PRESETS[0].prompt);
+  const [inputMode, setInputMode] = useState<InputMode>('ai');
   const [originalDataset, setOriginalDataset] = useState<TimeSeriesDataset | null>(null);
   const [draftDataset, setDraftDataset] = useState<TimeSeriesDataset | null>(null);
   const [draftSourceLabel, setDraftSourceLabel] = useState<string>('Ejemplo');
@@ -182,7 +183,7 @@ export function App() {
 
   const runAnalysisForDataset = async (
     target: TimeSeriesDataset,
-    options: { queryAiDiagnosis?: boolean } = {},
+    options: { queryAiDiagnosis: boolean },
   ) => {
     const cleaned: TimeSeriesDataset = {
       title: target.title.trim(),
@@ -205,7 +206,7 @@ export function App() {
     setDiagnosis(nextStats.heuristicDiagnosis);
     setClassifyError(null);
 
-    const shouldCallAi = options.queryAiDiagnosis ?? Boolean(health?.aiConfigured);
+    const shouldCallAi = options.queryAiDiagnosis;
     if (!shouldCallAi) return;
 
     setIsClassifying(true);
@@ -252,28 +253,37 @@ export function App() {
     setOriginalDataset(cloneDataset(cloned));
     setDraftDataset(cloned);
     setDraftSourceLabel(`Ejemplo · ${preset.shortLabel}`);
-    await runAnalysisForDataset(cloned);
+    await runAnalysisForDataset(cloned, {
+      queryAiDiagnosis: inputMode === 'ai' && Boolean(health?.aiConfigured),
+    });
   };
 
   const handleStartManualEntry = () => {
     setParseError(null);
-    const starter: TimeSeriesDataset = {
-      title: 'Serie personalizada',
-      unit: 'unidades',
-      periodType: 'mes',
-      points: [
-        { id: 'man-1', label: 'Ene', value: 120 },
-        { id: 'man-2', label: 'Feb', value: 135 },
-        { id: 'man-3', label: 'Mar', value: 128 },
-        { id: 'man-4', label: 'Abr', value: 142 },
-        { id: 'man-5', label: 'May', value: 156 },
-        { id: 'man-6', label: 'Jun', value: 168 },
-      ],
-    };
-    setOriginalDataset(cloneDataset(starter));
-    setDraftDataset(starter);
-    setDraftSourceLabel('Edición manual');
+    setInputMode('manual');
     setActiveTab('resumen');
+  };
+
+  const handleInputModeChange = (mode: InputMode) => {
+    setInputMode(mode);
+    if (mode === 'manual') {
+      setParseError(null);
+      setActiveTab('resumen');
+    }
+  };
+
+  const handleManualSubmit = async (
+    dataset: TimeSeriesDataset,
+    orders: MovingAverageOrder[],
+  ) => {
+    const cloned = cloneDataset(dataset);
+    setParseError(null);
+    setClassifyError(null);
+    setOriginalDataset(cloneDataset(cloned));
+    setDraftDataset(cloned);
+    setDraftSourceLabel('Manual offline');
+    setSelectedOrders(orders);
+    await runAnalysisForDataset(cloned, { queryAiDiagnosis: false });
   };
 
   return (
@@ -297,11 +307,18 @@ export function App() {
       <div ref={tabContentRef}>
         {activeTab === 'resumen' && (
           <SummaryView
+            inputMode={inputMode}
+            onInputModeChange={handleInputModeChange}
             promptText={promptText}
             onPromptChange={setPromptText}
             onExtractWithAi={handleExtractWithAi}
+            onRetryExtract={() => {
+              void handleExtractWithAi();
+            }}
             onLoadPresetDirect={handleLoadPresetDirect}
             onStartManualEntry={handleStartManualEntry}
+            selectedOrders={selectedOrders}
+            onManualSubmit={handleManualSubmit}
             isParsing={isParsing}
             isClassifying={isClassifying}
             error={parseError}
@@ -310,7 +327,9 @@ export function App() {
             onDraftChange={setDraftDataset}
             onCalculate={() => {
               if (draftDataset) {
-                void runAnalysisForDataset(draftDataset);
+                void runAnalysisForDataset(draftDataset, {
+                  queryAiDiagnosis: inputMode === 'ai' && Boolean(health?.aiConfigured),
+                });
               }
             }}
             onResetDraft={() => {
@@ -340,7 +359,7 @@ export function App() {
           ) : (
             <EmptyState
               title="Aún no hay tablas calculadas"
-              description="Extrae una serie desde un enunciado con IA o carga uno de los ejemplos rápidos en Resumen / IA y pulsa Calcular para ver los promedios móviles simples y centrados (k = 3, 4, 5 y 6)."
+              description="Extrae una serie con IA, usa Manual offline o carga un ejemplo. Pulsa Calcular para ver los promedios móviles simples y centrados (k = 3, 4, 5 y 6); el cálculo local no requiere internet."
               onGoToSummary={() => handleTabChange('resumen')}
               onLoadDefaultExample={() => {
                 void handleLoadDefaultAndCalculate();
@@ -367,7 +386,7 @@ export function App() {
           ) : (
             <EmptyState
               title="Sin gráficas ni diagnóstico todavía"
-              description="Calcula primero una serie temporal para visualizar las líneas comparativas, la gráfica de desviación residual y las tarjetas de diagnóstico estacional, cíclico y aleatorio."
+              description="Calcula una serie con IA o en Manual offline para visualizar las líneas comparativas, la desviación residual y el diagnóstico local estacional, cíclico y aleatorio."
               onGoToSummary={() => handleTabChange('resumen')}
               onLoadDefaultExample={() => {
                 void handleLoadDefaultAndCalculate();

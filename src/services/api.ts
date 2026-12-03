@@ -1,5 +1,49 @@
 import { PatternDiagnosis, SeriesStatistics, TimeSeriesDataset } from '../engine/types.ts';
 
+const DEFAULT_API_BASE_URL = 'https://app-series-estadisticas.onrender.com';
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL
+).replace(/\/+$/, '');
+
+export const API_REQUEST_TIMEOUT_MS = 60_000;
+export const SERVER_WAKE_MESSAGE =
+  'El servidor gratuito está despertando, espera unos segundos...';
+
+function buildApiUrl(path: string): string {
+  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+async function fetchFromBackend(path: string, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, API_REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(buildApiUrl(path), {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (timedOut || controller.signal.aborted) {
+      throw new ApiRequestError(
+        `${SERVER_WAKE_MESSAGE} El servidor superó ${API_REQUEST_TIMEOUT_MS / 1000} segundos sin responder; vuelve a intentarlo o usa la entrada manual.`,
+        { code: 'SERVER_TIMEOUT', status: 504 },
+      );
+    }
+    const message = error instanceof Error ? error.message : 'Error desconocido de red.';
+    throw new ApiRequestError(
+      `No se pudo conectar con el servidor en la nube. Revisa tu conexión a internet e inténtalo de nuevo. (${message})`,
+      { code: 'NETWORK_ERROR', status: 0 },
+    );
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
+}
+
 export interface HealthResponse {
   ok: boolean;
   aiConfigured: boolean;
@@ -53,7 +97,7 @@ async function parseErrorResponse(response: Response): Promise<ApiRequestError> 
 }
 
 export async function fetchApiHealth(): Promise<HealthResponse> {
-  const response = await fetch('/api/health');
+  const response = await fetchFromBackend('/api/health');
   if (!response.ok) {
     throw await parseErrorResponse(response);
   }
@@ -64,7 +108,7 @@ export async function parsePromptWithAi(prompt: string): Promise<{
   dataset: TimeSeriesDataset;
   providerLabel: string;
 }> {
-  const response = await fetch('/api/analyze/parse', {
+  const response = await fetchFromBackend('/api/analyze/parse', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),
@@ -89,7 +133,7 @@ export async function classifySeriesWithAi(
   dataset: TimeSeriesDataset,
   statistics: SeriesStatistics,
 ): Promise<PatternDiagnosis> {
-  const response = await fetch('/api/analyze/classify', {
+  const response = await fetchFromBackend('/api/analyze/classify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

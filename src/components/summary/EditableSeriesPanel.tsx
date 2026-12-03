@@ -261,10 +261,10 @@ export function EditableSeriesPanel({
           }}
         >
           {isCalculating
-            ? 'Calculando diagnóstico…'
+            ? 'Calculando...'
             : isDirty
               ? 'Calcular promedios y diagnóstico'
-              : 'Recalcular análisis y diagnóstico IA'}
+              : 'Recalcular análisis'}
         </button>
       </div>
     </section>

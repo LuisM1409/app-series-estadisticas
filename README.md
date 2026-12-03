@@ -1,42 +1,80 @@
 # Chronos Series IA
 
-Aplicación móvil web (PWA responsiva) para análisis de series de tiempo, cálculo de promedios móviles simples y centrados, visualización interactiva y clasificación de componentes temporales conectada a modelos de IA mediante un backend proxy seguro.
+Aplicación móvil web (PWA responsiva) para análisis de series de tiempo, cálculo de promedios móviles simples y centrados, visualización interactiva y clasificación de componentes temporales.
 
-## Arquitectura separada
+El flujo principal de IA usa el backend desplegado en Render:
 
-- `src/engine/`: Motor estadístico puro en TypeScript (sin dependencias de UI).
-  - `movingAverages.ts`: Promedios Móviles Simples (`PMS` alineados al final y desfasados a pronóstico 1 paso, con `MAD`, `MSE`, `MAPE` y pronóstico `t+1`) y Promedios Móviles Centrados (`PMC` impar directo para `k=3, 5` y doble promedio `2×4`, `2×6` para pares `k=4, 6` con pasos intermedios auditable).
-  - `statistics.ts`: Regresión lineal OLS (`R²`), función de autocorrelación (`ACF`), periodograma DFT, fuerza estacional, fuerza cíclica sobre `PMC`, variabilidad residual, detección de valores atípicos (`z-score`) y prediagnóstico cuantitativo.
-  - `presets.ts`: Conjuntos de ejemplo realistas (`Monitores gamer 12m`, `Consumo eléctrico 24m`, `Índice industrial 20 trim.`, `Incidencias cloud 14d`).
-- `server/`: Proxy backend seguro en Node.js + Express + Zod.
-  - `ai/schemas.ts`: Validación estricta de esquemas JSON (`Zod` + `json_schema` / `responseSchema`), detección de datos insuficientes y ambigüedades.
-  - `ai/provider.ts`: Adaptador unificado para Google Gemini (`GEMINI_API_KEY`), OpenAI (`OPENAI_API_KEY`), DeepSeek (`DEEPSEEK_API_KEY`) o endpoints OpenAI-compatibles (`AI_BASE_URL` + `AI_API_KEY`).
-  - `routes/analyze.ts`: Endpoints `GET /api/health`, `POST /api/analyze/parse` y `POST /api/analyze/classify`.
-- `src/components/`: Componentes visuales móviles con soporte oscuro/claro, `GSAP`, `Lenis` y componentes adaptados de React Bits en `src/components/react-bits/`.
+`https://app-series-estadisticas.onrender.com`
 
-## Configuración segura de API Key
+## Flujos disponibles
 
-1. Copia `.env.example` a `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Configura al menos una clave en `.env` (nunca en variables `VITE_*`):
-   - `GEMINI_API_KEY` (recomendado)
-   - `OPENAI_API_KEY`
-   - `DEEPSEEK_API_KEY`
+- **IA en la nube**: el navegador envía el enunciado al backend de Render. La API key permanece únicamente en el servidor.
+- **Manual offline**: el usuario pega valores numéricos separados por comas, espacios o saltos de línea. Los cálculos, tablas, gráficas y diagnóstico heurístico se ejecutan localmente sin llamar a la IA.
+
+## Arquitectura
+
+- `src/engine/`: motor estadístico puro en TypeScript.
+  - `movingAverages.ts`: PMS alineado al final y a pronóstico 1 paso, PMC impar y doble promedio para órdenes pares, `MAD`, `MSE` y `MAPE`.
+  - `statistics.ts`: regresión OLS, ACF, periodograma, fuerza estacional/cíclica, residuales y clasificación heurística local.
+  - `manualSeries.ts`: parser de entrada manual y generación determinista de etiquetas.
+- `src/services/api.ts`: cliente HTTP del backend en Render, timeout de 60 segundos con `AbortController` y errores normalizados.
+- `src/components/summary/ManualEntryPanel.tsx`: formulario offline con selección de órdenes de promedios móviles.
+- `server/`: proxy Express + Zod. Endpoints `GET /api/health`, `POST /api/analyze/parse` y `POST /api/analyze/classify`.
+
+## Configuración
+
+Copia `.env.example` a `.env` y configura el backend:
+
+```bash
+cp .env.example .env
+```
+
+Variables relevantes:
+
+- `VITE_API_BASE_URL=https://app-series-estadisticas.onrender.com`: URL pública usada por el cliente.
+- `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` o `GEMINI_API_KEY`: clave privada del proveedor, solo en el servidor.
+
+La clave de IA nunca debe usar el prefijo `VITE_` ni incluirse en código de React, PWA, Android o iOS.
+
+## Comportamiento de red
+
+- Las peticiones a Render tienen un límite de 60 segundos.
+- Mientras el servidor gratuito despierta se muestra: **“El servidor gratuito está despertando, espera unos segundos...”**.
+- Si hay timeout o falla de red, el aviso permite **Reintentar** o cambiar a **Manual offline**.
+- El diagnóstico local sigue disponible aunque Render o el proveedor de IA fallen.
 
 ## Scripts
 
 ```bash
-# Desarrollo (inicia proxy backend en :3001 y cliente Vite móvil en :5173)
+# Cliente Vite en :5173 y backend local opcional en :3001
 npm run dev
 
-# Pruebas unitarias y de integración del motor y proxy
+# Solo backend local
+npm run dev:server
+
+# Pruebas del motor, parser manual y proxy
 npm test
 
 # Compilación de producción
 npm run build
+```
 
-# Servir API + compilación de producción
-NODE_ENV=production npm start
+## Prueba rápida
+
+1. Ejecuta `npm run dev`.
+2. Abre la aplicación y verifica el badge de salud del servidor.
+3. En **IA en la nube**, pega un enunciado y pulsa **Extraer datos con IA**.
+4. En **Manual offline**, pega por ejemplo `142, 151, 168, 159, 176, 184`, selecciona los órdenes y pulsa **Calcular offline (sin IA)**.
+5. Revisa las pestañas **Tablas** y **Gráficas**. Ambas rutas usan el mismo motor determinista.
+
+Comprobación directa del backend:
+
+```bash
+curl https://app-series-estadisticas.onrender.com/api/health
+```
+
+Respuesta esperada cuando el servidor y la clave están disponibles:
+
+```json
+{ok:true,aiConfigured:true,provider:deepseek,model:deepseek-chat}
 ```
