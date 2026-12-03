@@ -24,6 +24,7 @@ export function DeviationResidualsChart({
 }: DeviationResidualsChartProps) {
   const [mode, setMode] = useState<IndicatorMode>('cma_deviation');
   const refOrder = statistics.cyclicality.referenceOrder;
+  const pmcName = `PMC(${refOrder})${refOrder % 2 === 0 ? ' simple' : ''}`;
 
   const chartData = maResult.rows.map((row) => {
     const cmaVal = row.cma[refOrder] ?? row.cma[3];
@@ -59,7 +60,7 @@ export function DeviationResidualsChart({
           </h2>
           <p className="text-xs text-muted">
             {mode === 'cma_deviation'
-              ? `Aísla estacionalidad e irregularidad (Y_t − PMC(${refOrder})) respecto al cero.`
+              ? `Aísla estacionalidad e irregularidad (Y_t − ${pmcName}) respecto al cero.`
               : 'Muestra oscilaciones cíclicas y estacionales al retirar la tendencia lineal (Y_t − Tendencia).'}
           </p>
         </div>
@@ -74,7 +75,7 @@ export function DeviationResidualsChart({
                 : 'text-muted hover:text-primary border border-transparent'
             }`}
           >
-            Y_t − PMC({refOrder})
+            Y_t − {pmcName}
           </button>
           <button
             type="button"
@@ -141,7 +142,7 @@ export function DeviationResidualsChart({
                     <p className="font-semibold text-primary">
                       Desv:{' '}
                       {val === null || val === undefined
-                        ? '— (borde sin PMC)'
+                        ? `— (borde sin ${pmcName})`
                         : `${Number(val) >= 0 ? '+' : ''}${Number(val).toLocaleString('es-ES')}`}
                     </p>
                   </div>

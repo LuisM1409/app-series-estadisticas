@@ -77,9 +77,9 @@ export function computeTrailingSMA(values: number[], order: MovingAverageOrder):
 /**
  * Computes Centered Moving Average:
  * - Odd order (3, 5): direct centered mean over [i - h .. i + h] where h = (k - 1) / 2.
- * - Even order (4, 6): 2 x k double moving average. First computes uncentered M_k(j)
- *   at half-integer positions, then averages consecutive M_k(j) and M_k(j+1) to align
- *   with integer period index i = j + k/2.
+ * - Even order (4, 6): one simple mean over k consecutive values. The window starting
+ *   at j remains on the same row that previously held the 2xk result (j + k/2), without
+ *   averaging two consecutive means.
  */
 export function computeCenteredMA(
   points: TimeSeriesPoint[],
@@ -107,32 +107,28 @@ export function computeCenteredMA(
     return { centered, intermediates };
   }
 
-  // Even order requires at least k + 1 points to produce at least 1 centered value
+  // Preserve the previous even-order row coverage: n - k values starting at row k / 2.
   if (n < order) {
     return { centered, intermediates };
   }
 
-  const firstPass: number[] = [];
-  for (let j = 0; j <= n - order; j++) {
+  const half = order / 2;
+  const windowCount = n - order;
+  for (let j = 0; j < windowCount; j++) {
     let sum = 0;
     for (let m = 0; m < order; m++) {
       sum += points[j + m].value;
     }
     const avg = roundTo(sum / order);
-    firstPass.push(avg);
+    const alignedIndex = j + half;
+    centered[alignedIndex] = avg;
     intermediates.push({
       startIndex: j,
       endIndex: j + order - 1,
       spanLabel: `${points[j].label} – ${points[j + order - 1].label}`,
-      centerPosition: j + 1 + (order - 1) / 2, // 1-based half-integer e.g. 2.5 for k=4
+      centerPosition: alignedIndex + 1,
       value: avg,
     });
-  }
-
-  const half = order / 2;
-  for (let j = 0; j < firstPass.length - 1; j++) {
-    const centerIndex = j + half;
-    centered[centerIndex] = roundTo((firstPass[j] + firstPass[j + 1]) / 2);
   }
 
   return { centered, intermediates };

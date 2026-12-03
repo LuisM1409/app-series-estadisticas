@@ -56,28 +56,32 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     expect(res.rows[4].cma[5]).toBeNull();
   });
 
-  it('calcula correctamente PMC par con doble promedio (2x4 y 2x6)', () => {
+  it('calcula PMC par con un único promedio simple alineado (k=4 y k=6)', () => {
     const pts = toPoints([12, 16, 20, 24, 28, 32, 36, 40]);
     const res = computeAllMovingAverages(pts);
 
-    // k=4: M4(0) = (12+16+20+24)/4 = 18; M4(1) = (16+20+24+28)/4 = 22
-    // PMC(4) en índice 2 = (18 + 22) / 2 = 20 (coincide con punto lineal central)
+    // k=4 conserva las filas índice 2..5. Cada valor es una sola ventana simple.
+    // PMC(4) índice 2 = (12+16+20+24)/4 = 18 (no (18+22)/2)
     expect(res.intermediateEvenMAs[4][0].value).toBe(18);
     expect(res.intermediateEvenMAs[4][1].value).toBe(22);
+    expect(res.intermediateEvenMAs[4]).toHaveLength(4);
+    expect(res.intermediateEvenMAs[4][0].centerPosition).toBe(3);
     expect(res.rows[0].cma[4]).toBeNull();
     expect(res.rows[1].cma[4]).toBeNull();
-    expect(res.rows[2].cma[4]).toBe(20);
-    expect(res.rows[5].cma[4]).toBe(32);
+    expect(res.rows[2].cma[4]).toBe(18);
+    expect(res.rows[3].cma[4]).toBe(22);
+    expect(res.rows[4].cma[4]).toBe(26);
+    expect(res.rows[5].cma[4]).toBe(30);
     expect(res.rows[6].cma[4]).toBeNull();
     expect(res.rows[7].cma[4]).toBeNull();
 
-    // k=6: M6(0) = (12+16+20+24+28+32)/6 = 22; M6(1) = (16+20+24+28+32+36)/6 = 26
-    // PMC(6) en índice 3 = (22 + 26) / 2 = 24
+    // k=6 conserva las filas índice 3..4 con ventanas simples consecutivas.
     expect(res.intermediateEvenMAs[6][0].value).toBe(22);
     expect(res.intermediateEvenMAs[6][1].value).toBe(26);
+    expect(res.intermediateEvenMAs[6]).toHaveLength(2);
     expect(res.rows[2].cma[6]).toBeNull();
-    expect(res.rows[3].cma[6]).toBe(24);
-    expect(res.rows[4].cma[6]).toBe(28);
+    expect(res.rows[3].cma[6]).toBe(22);
+    expect(res.rows[4].cma[6]).toBe(26);
     expect(res.rows[5].cma[6]).toBeNull();
   });
 
@@ -93,6 +97,12 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     expect(resZero.rows[3].cma[6]).toBeNull();
     expect(computeTrailingSMA([10, 20], 3)).toEqual([null, null]);
     expect(computeCenteredMA(toPoints([10, 20, 30]), 4).centered).toEqual([null, null, null]);
+    expect(computeCenteredMA(toPoints([10, 20, 30, 40]), 4).centered).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

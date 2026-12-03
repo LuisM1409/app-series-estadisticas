@@ -15,6 +15,10 @@ function roundTo(value: number, decimals = 4): number {
   return Math.round(value * factor) / factor;
 }
 
+function formatPmcName(order: MovingAverageOrder): string {
+  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
+}
+
 function variance(values: number[]): number {
   if (values.length <= 1) return 0;
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -422,7 +426,7 @@ export function analyzeSeriesStatistics(
           : ['Sin oscilaciones prolongadas multianuales'],
     justification:
       cyclicalStrength >= 0.30
-        ? `El promedio móvil centrado PMC(${referenceOrder}) sin tendencia retiene ${(smoothRatio * 100).toFixed(0)}% de la varianza con autocorrelación lag-1=${lag1Detrended} y semiondas de ~${averageHalfCycleLength ?? 'N/D'} periodos.`
+        ? `El promedio móvil centrado ${formatPmcName(referenceOrder)} sin tendencia retiene ${(smoothRatio * 100).toFixed(0)}% de la varianza con autocorrelación lag-1=${lag1Detrended} y semiondas de ~${averageHalfCycleLength ?? 'N/D'} periodos.`
         : `Baja persistencia ondulatoria multianual (fuerza cíclica ${(cyclicalStrength * 100).toFixed(0)}%, ACF lag-1 sin tendencia = ${lag1Detrended}). ${n <= 12 && dataset.periodType === 'mes' ? 'Además, 12 meses cubren solo un año, insuficientes para ondas cíclicas >1 año.' : ''}`,
     score: cyclicalStrength,
   };
@@ -434,7 +438,7 @@ export function analyzeSeriesStatistics(
       outlierPoints.length > 0
         ? outlierPoints.slice(0, 4).map((o) => `${o.label} (z=${o.zScore >= 0 ? '+' : ''}${o.zScore})`)
         : [`Desviación residual σ=${residualStdDev} en el tramo central`],
-    justification: `Los residuales frente al PMC(${referenceOrder}) explican ${(residualVarianceRatio * 100).toFixed(0)}% de la varianza sin tendencia (σ_res=${residualStdDev}, Z de puntos de giro=${turningPointRandomnessZ}).`,
+    justification: `Los residuales frente al ${formatPmcName(referenceOrder)} explican ${(residualVarianceRatio * 100).toFixed(0)}% de la varianza sin tendencia (σ_res=${residualStdDev}, Z de puntos de giro=${turningPointRandomnessZ}).`,
     score: irregularityScore,
   };
 

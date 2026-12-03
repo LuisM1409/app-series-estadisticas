@@ -42,6 +42,10 @@ interface ChartDatum {
   forecast6?: number | null;
 }
 
+function formatPmcName(order: MovingAverageOrder): string {
+  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
+}
+
 export function SeriesComparisonChart({
   dataset,
   maResult,
@@ -103,7 +107,7 @@ export function SeriesComparisonChart({
             Serie original vs. Promedios móviles
           </h2>
           <p className="font-mono text-xs text-muted">
-            {dataset.title} ({dataset.unit})
+            {dataset.title} ({dataset.unit}) · PMC con ventana simple, sin doble promedio
           </p>
         </div>
 
@@ -276,7 +280,7 @@ export function SeriesComparisonChart({
                   key={`line-pmc-${order}`}
                   type="monotone"
                   dataKey={`pmc${order}`}
-                  name={`PMC(${order})`}
+                  name={formatPmcName(order)}
                   stroke={ORDER_COLORS[order]}
                   strokeWidth={2}
                   strokeDasharray={maMode === 'both' ? '5 3' : undefined}
@@ -306,7 +310,11 @@ export function SeriesComparisonChart({
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: ORDER_COLORS[order] }}
             />
-            {maMode === 'both' ? `PMS/PMC(${order})` : `${maMode.toUpperCase()}(${order})`}
+            {maMode === 'both'
+              ? `PMS / ${formatPmcName(order)}`
+              : maMode === 'pmc'
+                ? formatPmcName(order)
+                : `PMS(${order})`}
           </span>
         ))}
       </div>

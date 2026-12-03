@@ -31,6 +31,10 @@ function formatRaw(val: number): string {
   });
 }
 
+function formatPmcName(order: MovingAverageOrder): string {
+  return order % 2 === 0 ? `PMC(${order}) simple` : `PMC(${order})`;
+}
+
 export function MovingAverageTables({
   dataset,
   maResult,
@@ -40,7 +44,7 @@ export function MovingAverageTables({
   const [tableMode, setTableMode] = useState<TableMode>('pms');
   const [pmsAlignment, setPmsAlignment] = useState<PmsAlignment>('end');
   const [showDeviations, setShowDeviations] = useState<boolean>(true);
-  const [showIntermediateEven, setShowIntermediateEven] = useState<boolean>(false);
+  const [showEvenWindows, setShowEvenWindows] = useState<boolean>(false);
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
   const hasEvenSelected = sortedOrders.includes(4) || sortedOrders.includes(6);
@@ -140,7 +144,7 @@ export function MovingAverageTables({
             </p>
           ) : (
             <p>
-              PMC centrado: en órdenes impares (3, 5) se alinea directo al centro de la ventana. En órdenes pares (4, 6) se aplica doble promedio móvil (2×4 y 2×6) para centrar exactamente sobre el periodo entero.
+              PMC alineado: en órdenes impares (3, 5) se alinea directo al centro de la ventana. En órdenes pares (4, 6) se usa un único promedio simple de k datos consecutivos y se conserva la fila donde antes se mostraba PMC(k); ya no se aplica doble promedio (2×k).
             </p>
           )}
         </div>
@@ -198,7 +202,7 @@ export function MovingAverageTables({
                                   className="h-2 w-2 rounded-full"
                                   style={{ backgroundColor: ORDER_COLORS[order] }}
                                 />
-                                PMC({order}){order % 2 === 0 ? ' 2×' + order : ''}
+                                {formatPmcName(order)}
                               </span>
                             </th>,
                           ];
@@ -208,7 +212,7 @@ export function MovingAverageTables({
                                 key={`h-dev-${order}`}
                                 className="px-3 py-3 text-right whitespace-nowrap text-muted/80"
                               >
-                                Y−PMC({order})
+                                Y−{formatPmcName(order)}
                               </th>,
                             );
                           }
@@ -367,30 +371,31 @@ export function MovingAverageTables({
             </section>
           )}
 
-          {/* Intermediate Double-Average Drawer for Even PMC */}
+          {/* Simple aligned-window drawer for even PMC */}
           {tableMode === 'pmc' && hasEvenSelected && (
             <section className="hard-edge-card rounded-2xl overflow-hidden">
               <button
                 type="button"
-                onClick={() => setShowIntermediateEven((prev) => !prev)}
+                aria-expanded={showEvenWindows}
+                onClick={() => setShowEvenWindows((prev) => !prev)}
                 className="interactive-control flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-subtle/40"
               >
                 <div>
                   <span className="text-xs sm:text-sm font-semibold text-primary">
-                    Paso intermedio del doble promedio móvil (órdenes pares 4 y 6)
+                    Ventanas simples alineadas de PMC (órdenes pares 4 y 6)
                   </span>
                   <p className="text-[11px] text-muted">
-                    Inspecciona los promedios sin centrar M₄(j) y M₆(j) cuyo promedio por pares forma PMC(4) y PMC(6).
+                    Cada valor es una sola media de k datos consecutivos. Se muestra en la misma fila que antes ocupaba PMC(k), sin promediar dos medias.
                   </p>
                 </div>
-                {showIntermediateEven ? (
+                {showEvenWindows ? (
                   <ChevronUp className="h-4 w-4 text-muted shrink-0" strokeWidth={1.5} />
                 ) : (
                   <ChevronDown className="h-4 w-4 text-muted shrink-0" strokeWidth={1.5} />
                 )}
               </button>
 
-              {showIntermediateEven && (
+              {showEvenWindows && (
                 <div className="border-t border-subtle p-4 grid gap-4 md:grid-cols-2">
                   {([4, 6] as const)
                     .filter((k) => sortedOrders.includes(k))
@@ -399,11 +404,11 @@ export function MovingAverageTables({
                       return (
                         <div key={`inter-${k}`} className="space-y-2">
                           <h3 className="font-mono text-xs font-semibold text-primary">
-                            M_{k} sin centrar ({items.length} bloques)
+                            {formatPmcName(k)} · ventana simple ({items.length} filas)
                           </h3>
                           {items.length === 0 ? (
                             <p className="text-xs text-muted">
-                              Se requieren al menos {k + 1} periodos para centrar k={k}.
+                              Se necesitan al menos {k + 1} periodos para mostrar la primera fila PMC({k}).
                             </p>
                           ) : (
                             <div
@@ -416,7 +421,7 @@ export function MovingAverageTables({
                                   className="flex items-center justify-between gap-2 px-3 py-2"
                                 >
                                   <span className="text-muted">
-                                    pos {item.centerPosition} · {item.spanLabel}
+                                    fila {item.centerPosition} · {item.spanLabel}
                                   </span>
                                   <span className="font-semibold text-primary">
                                     {formatCell(item.value)}

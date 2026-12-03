@@ -27,7 +27,7 @@ export interface MovingAverageTableRow {
   smaEnd: Record<MovingAverageOrder, number | null>;
   /** 1-step-ahead forecast placed on target period t (index >= k): average of t-k .. t-1. */
   smaForecast: Record<MovingAverageOrder, number | null>;
-  /** Centered Moving Average aligned at the center of the k-period window (uses 2xk double average for k=4,6). */
+  /** Centered Moving Average aligned at the center of the k-period window. Even orders use one simple k-period window without double averaging. */
   cma: Record<MovingAverageOrder, number | null>;
   /** OLS linear trend value at index. */
   trend: number;
@@ -39,6 +39,7 @@ export interface IntermediateEvenAverage {
   startIndex: number;
   endIndex: number;
   spanLabel: string;
+  /** 1-based table row where the single k-period average is displayed. */
   centerPosition: number;
   value: number;
 }
@@ -55,6 +56,7 @@ export interface ErrorMetrics {
 
 export interface MovingAverageResult {
   rows: MovingAverageTableRow[];
+  /** Simple even-order windows retained for inspection; each value is mirrored into rows.cma. */
   intermediateEvenMAs: Record<4 | 6, IntermediateEvenAverage[]>;
   accuracy: Record<MovingAverageOrder, ErrorMetrics>;
   nextForecastLabel: string;

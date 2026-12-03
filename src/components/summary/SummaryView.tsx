@@ -119,7 +119,7 @@ export function SummaryView({
             </h1>
             <p className="text-xs sm:text-sm leading-relaxed text-muted">
               Pega un enunciado con cifras temporales, valida o ajusta los datos extraídos y obtén
-              promedios móviles simples, centrados (2×k en pares), gráficas interactivas y
+              promedios móviles simples y centrados, con ventanas simples alineadas para órdenes pares, gráficas interactivas y
               diagnóstico estacional, cíclico y aleatorio.
             </p>
           </div>

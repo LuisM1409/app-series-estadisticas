@@ -14,7 +14,7 @@ El flujo principal de IA usa el backend desplegado en Render:
 ## Arquitectura
 
 - `src/engine/`: motor estadístico puro en TypeScript.
-  - `movingAverages.ts`: PMS alineado al final y a pronóstico 1 paso, PMC impar y doble promedio para órdenes pares, `MAD`, `MSE` y `MAPE`.
+  - `movingAverages.ts`: PMS alineado al final y a pronóstico 1 paso, PMC impar y PMC par con un único promedio simple alineado a la fila histórica, `MAD`, `MSE` y `MAPE`.
   - `statistics.ts`: regresión OLS, ACF, periodograma, fuerza estacional/cíclica, residuales y clasificación heurística local.
   - `manualSeries.ts`: parser de entrada manual y generación determinista de etiquetas.
 - `src/services/api.ts`: cliente HTTP del backend en Render, timeout de 60 segundos con `AbortController` y errores normalizados.
