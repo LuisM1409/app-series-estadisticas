@@ -59,6 +59,21 @@ npm test
 npm run build
 ```
 
+## Android con Capacitor
+
+El proyecto nativo se genera en `android/` y usa `dist/` como `webDir`.
+
+```bash
+# Generar web y copiar assets/configuración a Android
+npm run build
+npx cap sync android
+
+# Abrir el proyecto en Android Studio
+npx cap open android
+```
+
+Si modificas código React, vuelve a ejecutar `npm run build` y `npx cap sync android` antes de compilar en Android Studio.
+
 ## Prueba rápida
 
 1. Ejecuta `npm run dev`.
