@@ -69,11 +69,11 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     const pts = toPoints([12, 16, 20, 24, 28, 32, 36, 40]);
     const res = computeAllMovingAverages(pts);
 
-    // k=4 conserva las filas índice 2..5. Cada valor es una sola ventana simple.
+    // k=4 produce 5 valores en las filas índice 2..6. Cada valor es una sola ventana simple.
     // PMC(4) índice 2 = (12+16+20+24)/4 = 18 (no (18+22)/2)
     expect(res.intermediateEvenMAs[4][0].value).toBe(18);
     expect(res.intermediateEvenMAs[4][1].value).toBe(22);
-    expect(res.intermediateEvenMAs[4]).toHaveLength(4);
+    expect(res.intermediateEvenMAs[4]).toHaveLength(5);
     expect(res.intermediateEvenMAs[4][0].centerPosition).toBe(3);
     expect(res.rows[0].cma[4]).toBeNull();
     expect(res.rows[1].cma[4]).toBeNull();
@@ -81,17 +81,20 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     expect(res.rows[3].cma[4]).toBe(22);
     expect(res.rows[4].cma[4]).toBe(26);
     expect(res.rows[5].cma[4]).toBe(30);
-    expect(res.rows[6].cma[4]).toBeNull();
+    expect(res.rows[6].cma[4]).toBe(34);
     expect(res.rows[7].cma[4]).toBeNull();
 
-    // k=6 conserva las filas índice 3..4 con ventanas simples consecutivas.
+    // k=6 produce 3 valores en las filas índice 3..5 con ventanas simples consecutivas.
     expect(res.intermediateEvenMAs[6][0].value).toBe(22);
     expect(res.intermediateEvenMAs[6][1].value).toBe(26);
-    expect(res.intermediateEvenMAs[6]).toHaveLength(2);
+    expect(res.intermediateEvenMAs[6][2].value).toBe(30);
+    expect(res.intermediateEvenMAs[6]).toHaveLength(3);
     expect(res.rows[2].cma[6]).toBeNull();
     expect(res.rows[3].cma[6]).toBe(22);
     expect(res.rows[4].cma[6]).toBe(26);
-    expect(res.rows[5].cma[6]).toBeNull();
+    expect(res.rows[5].cma[6]).toBe(30);
+    expect(res.rows[6].cma[6]).toBeNull();
+    expect(res.rows[7].cma[6]).toBeNull();
   });
 
   it('mantiene valores, posiciones y cobertura idénticos en las vistas PMC pares', () => {
@@ -99,6 +102,7 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
       const res = computeAllMovingAverages(preset.dataset.points);
       for (const order of [4, 6] as const) {
         const windows = res.intermediateEvenMAs[order];
+        expect(windows).toHaveLength(Math.max(0, preset.dataset.points.length - order + 1));
         const populatedRows = res.rows
           .map((row, index) => ({ row, index }))
           .filter(({ row }) => row.cma[order] !== null);
@@ -146,23 +150,31 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
 
     const pms4 = getMovingAverageSeriesView(res, 'pms', 4);
     const pmc4 = getMovingAverageSeriesView(res, 'pmc', 4);
-    expect(pms4.valueCount).toBe(8);
-    expect(pmc4.valueCount).toBe(8);
+    expect(pms4.valueCount).toBe(9);
+    expect(pmc4.valueCount).toBe(9);
     expect(pms4.rows.map((row) => row.value)).toEqual(pmc4.rows.map((row) => row.value));
     expect(pms4.rows[pms4.firstValueIndex!].label).toBe('Mar');
-    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Oct');
+    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Nov');
     expect(pmc4.rows[pmc4.firstValueIndex!].label).toBe('Mar');
-    expect(pmc4.rows[pmc4.lastValueIndex!].label).toBe('Oct');
+    expect(pmc4.rows[pmc4.lastValueIndex!].label).toBe('Nov');
+    expect(pmc4.rows[0].value).toBeNull();
+    expect(pmc4.rows[1].value).toBeNull();
+    expect(pmc4.rows[11].value).toBeNull();
 
     const pms6 = getMovingAverageSeriesView(res, 'pms', 6);
     const pmc6 = getMovingAverageSeriesView(res, 'pmc', 6);
-    expect(pms6.valueCount).toBe(6);
-    expect(pmc6.valueCount).toBe(6);
+    expect(pms6.valueCount).toBe(7);
+    expect(pmc6.valueCount).toBe(7);
     expect(pms6.rows.map((row) => row.value)).toEqual(pmc6.rows.map((row) => row.value));
     expect(pms6.rows[pms6.firstValueIndex!].label).toBe('Abr');
-    expect(pms6.rows[pms6.lastValueIndex!].label).toBe('Sep');
+    expect(pms6.rows[pms6.lastValueIndex!].label).toBe('Oct');
     expect(pmc6.rows[pmc6.firstValueIndex!].label).toBe('Abr');
-    expect(pmc6.rows[pmc6.lastValueIndex!].label).toBe('Sep');
+    expect(pmc6.rows[pmc6.lastValueIndex!].label).toBe('Oct');
+    expect(pmc6.rows[0].value).toBeNull();
+    expect(pmc6.rows[1].value).toBeNull();
+    expect(pmc6.rows[2].value).toBeNull();
+    expect(pmc6.rows[10].value).toBeNull();
+    expect(pmc6.rows[11].value).toBeNull();
   });
 
   it('maneja ceros y series cortas sin errores ni NaN', () => {
@@ -180,7 +192,7 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     expect(computeCenteredMA(toPoints([10, 20, 30, 40]), 4).centered).toEqual([
       null,
       null,
-      null,
+      25,
       null,
     ]);
   });

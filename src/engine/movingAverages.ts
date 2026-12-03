@@ -79,9 +79,8 @@ export function computeTrailingSMA(values: number[], order: MovingAverageOrder):
 /**
  * Computes Centered Moving Average:
  * - Odd order (3, 5): direct centered mean over [i - h .. i + h] where h = (k - 1) / 2.
- * - Even order (4, 6): one simple mean over k consecutive values. The window starting
- *   at j remains on the same row that previously held the 2xk result (j + k/2), without
- *   averaging two consecutive means.
+ * - Even order (4, 6): one simple mean over k consecutive values. All n - k + 1
+ *   windows are kept, with the window starting at j aligned on row j + k/2.
  */
 export function computeCenteredMA(
   points: TimeSeriesPoint[],
@@ -109,20 +108,20 @@ export function computeCenteredMA(
     return { centered, intermediates };
   }
 
-  // Preserve the previous even-order row coverage: n - k values starting at row k / 2.
+  // A simple k-period window over n points yields n - k + 1 values.
   if (n < order) {
     return { centered, intermediates };
   }
 
-  const half = order / 2;
-  const windowCount = n - order;
+  const firstAlignedIndex = order / 2;
+  const windowCount = n - order + 1;
   for (let j = 0; j < windowCount; j++) {
     let sum = 0;
     for (let m = 0; m < order; m++) {
       sum += points[j + m].value;
     }
     const avg = roundTo(sum / order);
-    const alignedIndex = j + half;
+    const alignedIndex = j + firstAlignedIndex;
     centered[alignedIndex] = avg;
     intermediates.push({
       startIndex: j,
