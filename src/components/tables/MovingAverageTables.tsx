@@ -49,6 +49,7 @@ export function MovingAverageTables({
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
   const hasEvenSelected = sortedOrders.includes(4) || sortedOrders.includes(6);
+  const hasOddSelected = sortedOrders.some((order) => order % 2 === 1);
   const pmsViews = new Map(
     sortedOrders.map((order) => [order, getMovingAverageSeriesView(maResult, 'pms', order)]),
   );
@@ -103,7 +104,7 @@ export function MovingAverageTables({
             onToggleOrder={onToggleOrder}
           />
 
-          {tableMode === 'pms' ? (
+          {tableMode === 'pms' && hasOddSelected ? (
             <div className="inline-flex items-center gap-1 rounded-xl border border-subtle bg-surface p-1 self-start">
               <button
                 type="button"
@@ -128,6 +129,10 @@ export function MovingAverageTables({
                 Pronóstico (Ŷ_t)
               </button>
             </div>
+          ) : tableMode === 'pms' ? (
+            <span className="font-mono text-[11px] text-muted">
+              k pares: PMS y PMC comparten valores y filas
+            </span>
           ) : (
             <label className="inline-flex items-center gap-2 text-xs text-muted cursor-pointer select-none">
               <input
@@ -146,8 +151,8 @@ export function MovingAverageTables({
           {tableMode === 'pms' ? (
             <p>
               {pmsAlignment === 'end'
-                ? 'PMS alineado al final de la ventana (t): promedia las últimas k observaciones hasta t. El último valor sirve como pronóstico para t+1.'
-                : 'PMS desfasado a pronóstico (Ŷ_t): coloca el promedio de los k periodos previos directamente sobre la fila objetivo t para evaluar el error de ajuste.'}
+                ? 'PMS alineado al final (t): en \u00f3rdenes impares promedia las \u00faltimas k observaciones hasta t. En \u00f3rdenes pares (4, 6), PMS usa la misma serie simple alineada y las mismas filas que PMC.'
+                : 'PMS desfasado a pron\u00f3stico (\u0176_t): aplica solo a \u00f3rdenes impares. En \u00f3rdenes pares (4, 6), PMS conserva la serie simple alineada compartida con PMC.'}
             </p>
           ) : (
             <p>
@@ -255,8 +260,9 @@ export function MovingAverageTables({
 
                       {tableMode === 'pms'
                         ? sortedOrders.map((order) => {
+                            const isEven = order % 2 === 0;
                             const val =
-                              pmsAlignment === 'end'
+                              pmsAlignment === 'end' || isEven
                                 ? (pmsViews.get(order)?.rows[row.index].value ?? null)
                                 : row.smaForecast[order];
                             return (
@@ -310,7 +316,7 @@ export function MovingAverageTables({
                   ))}
 
                   {/* Next-period Forecast Row for PMS */}
-                  {tableMode === 'pms' && (
+                  {tableMode === 'pms' && hasOddSelected && (
                     <tr
                       className="border-t-2 border-strong font-semibold"
                       style={{ backgroundColor: 'var(--accent-soft)' }}
@@ -321,14 +327,19 @@ export function MovingAverageTables({
                       <td className="sticky left-[108px] sm:left-[126px] z-10 bg-elevated px-3 py-3 border-r border-strong text-right text-muted whitespace-nowrap">
                         Pron.
                       </td>
-                      {sortedOrders.map((order) => (
-                        <td
-                          key={`forecast-${order}`}
-                          className="px-4 py-3 text-right text-accent whitespace-nowrap"
-                        >
-                          {formatCell(maResult.accuracy[order].nextForecast)}
-                        </td>
-                      ))}
+                      {sortedOrders.map((order) => {
+                        const isEven = order % 2 === 0;
+                        return (
+                          <td
+                            key={`forecast-${order}`}
+                            className={`px-4 py-3 text-right whitespace-nowrap ${
+                              isEven ? 'text-muted/40' : 'text-accent'
+                            }`}
+                          >
+                            {isEven ? '—' : formatCell(maResult.accuracy[order].nextForecast)}
+                          </td>
+                        );
+                      })}
                     </tr>
                   )}
                 </tbody>
@@ -337,13 +348,13 @@ export function MovingAverageTables({
           </div>
 
           {/* PMS Error Metrics Cards */}
-          {tableMode === 'pms' && (
+          {tableMode === 'pms' && hasOddSelected && (
             <section aria-label="Métricas de precisión del pronóstico" className="space-y-3">
               <h2 className="font-mono text-[11px] uppercase tracking-wider text-muted">
-                Precisión de pronóstico 1 paso (Ŷ_t = PMS previo)
+                Precisión de pronóstico 1 paso · órdenes impares
               </h2>
               <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                {sortedOrders.map((order) => {
+                {sortedOrders.filter((order) => order % 2 === 1).map((order) => {
                   const metrics = maResult.accuracy[order];
                   return (
                     <div key={`acc-${order}`} className="hard-edge-card rounded-2xl p-4 space-y-2.5">

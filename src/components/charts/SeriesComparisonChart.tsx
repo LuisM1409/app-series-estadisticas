@@ -70,6 +70,7 @@ export function SeriesComparisonChart({
   const [showForecast, setShowForecast] = useState<boolean>(true);
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
+  const forecastOrders = sortedOrders.filter((order) => order % 2 === 1);
   const pmsSeries = {
     3: getMovingAverageSeriesView(maResult, 'pms', 3),
     4: getMovingAverageSeriesView(maResult, 'pms', 4),
@@ -136,7 +137,7 @@ export function SeriesComparisonChart({
     };
   });
 
-  if (showForecast && maMode !== 'pmc' && maResult.rows.length > 0) {
+  if (showForecast && forecastOrders.length > 0 && maMode !== 'pmc' && maResult.rows.length > 0) {
     data.push({
       label: maResult.nextForecastLabel.replace(' (Pron.)', '*'),
       original: null,
@@ -164,7 +165,7 @@ export function SeriesComparisonChart({
             Serie original vs. Promedios móviles
           </h2>
           <p className="font-mono text-xs text-muted">
-            {dataset.title} ({dataset.unit}) · PMC con ventana simple, sin doble promedio
+            {dataset.title} ({dataset.unit}) · PMS/PMC pares comparten la serie simple alineada; pronóstico solo en órdenes impares
           </p>
         </div>
 
@@ -210,7 +211,7 @@ export function SeriesComparisonChart({
             />
             <span>Tendencia OLS</span>
           </label>
-          {maMode !== 'pmc' && (
+          {maMode !== 'pmc' && forecastOrders.length > 0 && (
             <label className="inline-flex items-center gap-1.5 text-muted cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -218,7 +219,7 @@ export function SeriesComparisonChart({
                 onChange={(e) => setShowForecast(e.target.checked)}
                 className="h-3.5 w-3.5 rounded accent-[var(--accent)]"
               />
-              <span>Pronóstico t+1</span>
+              <span>Pronóstico t+1 (impares)</span>
             </label>
           )}
         </div>
@@ -317,7 +318,7 @@ export function SeriesComparisonChart({
 
             {(maMode === 'pms' || maMode === 'both') &&
               showForecast &&
-              sortedOrders.map((order) => (
+              forecastOrders.map((order) => (
                 <Line
                   key={`line-fc-${order}`}
                   type="linear"

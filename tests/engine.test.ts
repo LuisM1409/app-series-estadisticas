@@ -137,7 +137,7 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     }
   });
 
-  it('expone una cobertura canónica distinta entre PMS y PMC para 12 periodos', () => {
+  it('expone la misma cobertura y valores PMS/PMC para ordenes pares en 12 periodos', () => {
     const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     const points = toPoints([100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210]).map(
       (point, index) => ({ ...point, label: months[index] }),
@@ -145,22 +145,24 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     const res = computeAllMovingAverages(points);
 
     const pms4 = getMovingAverageSeriesView(res, 'pms', 4);
-    expect(pms4.valueCount).toBe(9);
-    expect(pms4.rows[pms4.firstValueIndex!].label).toBe('Abr');
-    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Dic');
-
     const pmc4 = getMovingAverageSeriesView(res, 'pmc', 4);
+    expect(pms4.valueCount).toBe(8);
     expect(pmc4.valueCount).toBe(8);
+    expect(pms4.rows.map((row) => row.value)).toEqual(pmc4.rows.map((row) => row.value));
+    expect(pms4.rows[pms4.firstValueIndex!].label).toBe('Mar');
+    expect(pms4.rows[pms4.lastValueIndex!].label).toBe('Oct');
     expect(pmc4.rows[pmc4.firstValueIndex!].label).toBe('Mar');
     expect(pmc4.rows[pmc4.lastValueIndex!].label).toBe('Oct');
 
+    const pms6 = getMovingAverageSeriesView(res, 'pms', 6);
     const pmc6 = getMovingAverageSeriesView(res, 'pmc', 6);
+    expect(pms6.valueCount).toBe(6);
     expect(pmc6.valueCount).toBe(6);
+    expect(pms6.rows.map((row) => row.value)).toEqual(pmc6.rows.map((row) => row.value));
+    expect(pms6.rows[pms6.firstValueIndex!].label).toBe('Abr');
+    expect(pms6.rows[pms6.lastValueIndex!].label).toBe('Sep');
     expect(pmc6.rows[pmc6.firstValueIndex!].label).toBe('Abr');
     expect(pmc6.rows[pmc6.lastValueIndex!].label).toBe('Sep');
-    expect(pmc6.rows.filter((row) => row.value !== null).map((row) => row.value)).toEqual(
-      res.rows.filter((row) => row.cma[6] !== null).map((row) => row.cma[6]),
-    );
   });
 
   it('maneja ceros y series cortas sin errores ni NaN', () => {
