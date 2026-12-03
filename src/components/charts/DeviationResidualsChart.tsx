@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { MovingAverageResult, SeriesStatistics } from '../../engine/types.ts';
+import { getMovingAverageSeriesView } from '../../engine/movingAverages.ts';
 
 interface DeviationResidualsChartProps {
   maResult: MovingAverageResult;
@@ -25,9 +26,11 @@ export function DeviationResidualsChart({
   const [mode, setMode] = useState<IndicatorMode>('cma_deviation');
   const refOrder = statistics.cyclicality.referenceOrder;
   const pmcName = `PMC(${refOrder})${refOrder % 2 === 0 ? ' simple' : ''}`;
+  const referenceSeries = getMovingAverageSeriesView(maResult, 'pmc', refOrder);
+  const fallbackSeries = getMovingAverageSeriesView(maResult, 'pmc', 3);
 
-  const chartData = maResult.rows.map((row) => {
-    const cmaVal = row.cma[refOrder] ?? row.cma[3];
+  const chartData = maResult.rows.map((row, index) => {
+    const cmaVal = referenceSeries.rows[index].value ?? fallbackSeries.rows[index].value;
     const value =
       mode === 'cma_deviation'
         ? cmaVal !== null

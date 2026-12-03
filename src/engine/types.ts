@@ -62,6 +62,24 @@ export interface MovingAverageResult {
   nextForecastLabel: string;
 }
 
+export type MovingAverageSeriesMode = 'pms' | 'pmc';
+
+export interface MovingAverageSeriesRow {
+  index: number;
+  periodNumber: number;
+  label: string;
+  value: number | null;
+}
+
+export interface MovingAverageSeriesView {
+  mode: MovingAverageSeriesMode;
+  order: MovingAverageOrder;
+  rows: MovingAverageSeriesRow[];
+  valueCount: number;
+  firstValueIndex: number | null;
+  lastValueIndex: number | null;
+}
+
 export type PresenceLevel = 'Alto' | 'Moderado' | 'Bajo' | 'No evidente';
 
 export interface ComponentDiagnostic {

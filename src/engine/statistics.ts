@@ -1,4 +1,8 @@
-import { computeAllMovingAverages, computeLinearTrendParams } from './movingAverages.ts';
+import {
+  computeAllMovingAverages,
+  computeLinearTrendParams,
+  getMovingAverageSeriesView,
+} from './movingAverages.ts';
 import {
   ComponentDiagnostic,
   MovingAverageOrder,
@@ -182,11 +186,11 @@ export function classifyMovingAverageSeries(
   mode: 'pms' | 'pmc',
   order: MovingAverageOrder,
 ): SeriesPatternClassification | null {
-  const points = maResult.rows.flatMap((row) => {
-    const value = mode === 'pms' ? row.smaEnd[order] : row.cma[order];
-    return value === null
+  const series = getMovingAverageSeriesView(maResult, mode, order);
+  const points = series.rows.flatMap((row) => {
+    return row.value === null
       ? []
-      : [{ id: `${mode}-${order}-${row.index}`, label: row.label, value }];
+      : [{ id: `${mode}-${order}-${row.index}`, label: row.label, value: row.value }];
   });
 
   if (points.length < 3) return null;
@@ -348,6 +352,8 @@ export function analyzeSeriesStatistics(
   // Cyclicality using centered MA (referenceOrder = 4 for quarterly/short, 5 for >=10)
   const referenceOrder: MovingAverageOrder =
     dataset.periodType === 'trimestre' ? 4 : n >= 10 ? 5 : 3;
+  const referenceSeries = getMovingAverageSeriesView(maResult, 'pmc', referenceOrder);
+  const fallbackSeries = getMovingAverageSeriesView(maResult, 'pmc', 3);
 
   const smoothDetrended: number[] = [];
   const smoothLabels: string[] = [];
@@ -355,7 +361,7 @@ export function analyzeSeriesStatistics(
 
   for (let i = 0; i < n; i++) {
     const row = maResult.rows[i];
-    const cmaVal = row.cma[referenceOrder] ?? row.cma[3];
+    const cmaVal = referenceSeries.rows[i].value ?? fallbackSeries.rows[i].value;
     if (cmaVal !== null) {
       smoothDetrended.push(cmaVal - row.trend);
       smoothLabels.push(row.label);

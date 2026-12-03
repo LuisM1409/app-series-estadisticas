@@ -5,6 +5,7 @@ import {
   MovingAverageResult,
   TimeSeriesDataset,
 } from '../../engine/types.ts';
+import { getMovingAverageSeriesView } from '../../engine/movingAverages.ts';
 import { ORDER_COLORS, PeriodFilterBar } from '../common/PeriodFilterBar.tsx';
 
 interface MovingAverageTablesProps {
@@ -48,6 +49,12 @@ export function MovingAverageTables({
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
   const hasEvenSelected = sortedOrders.includes(4) || sortedOrders.includes(6);
+  const pmsViews = new Map(
+    sortedOrders.map((order) => [order, getMovingAverageSeriesView(maResult, 'pms', order)]),
+  );
+  const pmcViews = new Map(
+    sortedOrders.map((order) => [order, getMovingAverageSeriesView(maResult, 'pmc', order)]),
+  );
 
   return (
     <div className="space-y-5">
@@ -182,12 +189,17 @@ export function MovingAverageTables({
                             key={`h-pms-${order}`}
                             className="px-4 py-3 text-right whitespace-nowrap"
                           >
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: ORDER_COLORS[order] }}
-                              />
-                              PMS({order})
+                            <span className="inline-flex flex-col items-end gap-0.5">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: ORDER_COLORS[order] }}
+                                />
+                                PMS({order})
+                              </span>
+                              <span className="text-[9px] font-normal normal-case tracking-normal text-muted">
+                                {pmsViews.get(order)?.valueCount ?? 0} valores
+                              </span>
                             </span>
                           </th>
                         ))
@@ -197,12 +209,17 @@ export function MovingAverageTables({
                               key={`h-pmc-${order}`}
                               className="px-4 py-3 text-right whitespace-nowrap"
                             >
-                              <span className="inline-flex items-center gap-1.5">
-                                <span
-                                  className="h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: ORDER_COLORS[order] }}
-                                />
-                                {formatPmcName(order)}
+                              <span className="inline-flex flex-col items-end gap-0.5">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: ORDER_COLORS[order] }}
+                                  />
+                                  {formatPmcName(order)}
+                                </span>
+                                <span className="text-[9px] font-normal normal-case tracking-normal text-muted">
+                                  {pmcViews.get(order)?.valueCount ?? 0} valores
+                                </span>
                               </span>
                             </th>,
                           ];
@@ -240,7 +257,7 @@ export function MovingAverageTables({
                         ? sortedOrders.map((order) => {
                             const val =
                               pmsAlignment === 'end'
-                                ? row.smaEnd[order]
+                                ? (pmsViews.get(order)?.rows[row.index].value ?? null)
                                 : row.smaForecast[order];
                             return (
                               <td
@@ -254,7 +271,7 @@ export function MovingAverageTables({
                             );
                           })
                         : sortedOrders.flatMap((order) => {
-                            const val = row.cma[order];
+                            const val = pmcViews.get(order)?.rows[row.index].value ?? null;
                             const dev = val !== null ? row.value - val : null;
                             const cells = [
                               <td
@@ -401,12 +418,11 @@ export function MovingAverageTables({
                     .filter((k) => sortedOrders.includes(k))
                     .map((k) => {
                       const items = maResult.intermediateEvenMAs[k];
+                      const series = pmcViews.get(k);
                       const windowsByPosition = new Map(
                         items.map((item) => [item.centerPosition, item]),
                       );
-                      const valueCount = maResult.rows.filter(
-                        (row) => row.cma[k] !== null,
-                      ).length;
+                      const valueCount = series?.valueCount ?? 0;
                       return (
                         <div key={`inter-${k}`} className="space-y-2">
                           <h3 className="font-mono text-xs font-semibold text-primary">
@@ -416,9 +432,9 @@ export function MovingAverageTables({
                             data-lenis-prevent
                             className="max-h-56 overflow-y-auto rounded-xl border border-subtle bg-surface divide-y divide-[var(--border-subtle)] font-mono text-xs tabular-nums"
                           >
-                            {maResult.rows.map((row) => {
+                            {(series?.rows ?? []).map((row) => {
                               const window = windowsByPosition.get(row.periodNumber);
-                              const value = row.cma[k];
+                              const value = row.value;
                               return (
                                 <div
                                   key={row.periodNumber}

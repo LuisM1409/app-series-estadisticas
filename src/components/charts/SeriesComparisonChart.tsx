@@ -15,6 +15,7 @@ import {
   SeriesPatternClassification,
   TimeSeriesDataset,
 } from '../../engine/types.ts';
+import { getMovingAverageSeriesView } from '../../engine/movingAverages.ts';
 import { classifyMovingAverageSeries, getDominantPattern } from '../../engine/statistics.ts';
 import { ORDER_COLORS, PeriodFilterBar } from '../common/PeriodFilterBar.tsx';
 
@@ -69,6 +70,18 @@ export function SeriesComparisonChart({
   const [showForecast, setShowForecast] = useState<boolean>(true);
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
+  const pmsSeries = {
+    3: getMovingAverageSeriesView(maResult, 'pms', 3),
+    4: getMovingAverageSeriesView(maResult, 'pms', 4),
+    5: getMovingAverageSeriesView(maResult, 'pms', 5),
+    6: getMovingAverageSeriesView(maResult, 'pms', 6),
+  };
+  const pmcSeries = {
+    3: getMovingAverageSeriesView(maResult, 'pmc', 3),
+    4: getMovingAverageSeriesView(maResult, 'pmc', 4),
+    5: getMovingAverageSeriesView(maResult, 'pmc', 5),
+    6: getMovingAverageSeriesView(maResult, 'pmc', 6),
+  };
 
   const seriesClassifications = useMemo<SeriesClassificationBadge[]>(() => {
     const badges: SeriesClassificationBadge[] = [
@@ -108,14 +121,14 @@ export function SeriesComparisonChart({
       label: row.label,
       original: row.value,
       trend: row.trend,
-      pms3: row.smaEnd[3],
-      pms4: row.smaEnd[4],
-      pms5: row.smaEnd[5],
-      pms6: row.smaEnd[6],
-      pmc3: row.cma[3],
-      pmc4: row.cma[4],
-      pmc5: row.cma[5],
-      pmc6: row.cma[6],
+      pms3: pmsSeries[3].rows[idx].value,
+      pms4: pmsSeries[4].rows[idx].value,
+      pms5: pmsSeries[5].rows[idx].value,
+      pms6: pmsSeries[6].rows[idx].value,
+      pmc3: pmcSeries[3].rows[idx].value,
+      pmc4: pmcSeries[4].rows[idx].value,
+      pmc5: pmcSeries[5].rows[idx].value,
+      pmc6: pmcSeries[6].rows[idx].value,
       forecast3: isLast ? row.smaEnd[3] : null,
       forecast4: isLast ? row.smaEnd[4] : null,
       forecast5: isLast ? row.smaEnd[5] : null,

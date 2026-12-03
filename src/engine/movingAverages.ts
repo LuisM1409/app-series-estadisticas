@@ -4,6 +4,8 @@ import {
   MOVING_AVERAGE_ORDERS,
   MovingAverageOrder,
   MovingAverageResult,
+  MovingAverageSeriesMode,
+  MovingAverageSeriesView,
   MovingAverageTableRow,
   TimeSeriesPoint,
 } from './types.ts';
@@ -268,5 +270,32 @@ export function computeAllMovingAverages(points: TimeSeriesPoint[]): MovingAvera
     },
     accuracy,
     nextForecastLabel: inferNextPeriodLabel(points),
+  };
+}
+
+/**
+ * Canonical full-row view for one moving-average series. Every table, panel,
+ * chart badge and classifier reads coverage and values through this selector.
+ */
+export function getMovingAverageSeriesView(
+  result: MovingAverageResult,
+  mode: MovingAverageSeriesMode,
+  order: MovingAverageOrder,
+): MovingAverageSeriesView {
+  const rows = result.rows.map((row) => ({
+    index: row.index,
+    periodNumber: row.periodNumber,
+    label: row.label,
+    value: mode === 'pms' ? row.smaEnd[order] : row.cma[order],
+  }));
+  const populated = rows.filter((row) => row.value !== null);
+
+  return {
+    mode,
+    order,
+    rows,
+    valueCount: populated.length,
+    firstValueIndex: populated[0]?.index ?? null,
+    lastValueIndex: populated[populated.length - 1]?.index ?? null,
   };
 }
