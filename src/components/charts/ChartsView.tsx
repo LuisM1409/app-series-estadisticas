@@ -44,6 +44,7 @@ export function ChartsView({
       <SeriesComparisonChart
         dataset={dataset}
         maResult={maResult}
+        diagnosis={diagnosis}
         selectedOrders={selectedOrders}
         onToggleOrder={onToggleOrder}
       />

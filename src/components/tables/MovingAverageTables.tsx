@@ -401,35 +401,45 @@ export function MovingAverageTables({
                     .filter((k) => sortedOrders.includes(k))
                     .map((k) => {
                       const items = maResult.intermediateEvenMAs[k];
+                      const windowsByPosition = new Map(
+                        items.map((item) => [item.centerPosition, item]),
+                      );
+                      const valueCount = maResult.rows.filter(
+                        (row) => row.cma[k] !== null,
+                      ).length;
                       return (
                         <div key={`inter-${k}`} className="space-y-2">
                           <h3 className="font-mono text-xs font-semibold text-primary">
-                            {formatPmcName(k)} · ventana simple ({items.length} filas)
+                            {formatPmcName(k)} · {maResult.rows.length} filas ({valueCount} valores)
                           </h3>
-                          {items.length === 0 ? (
-                            <p className="text-xs text-muted">
-                              Se necesitan al menos {k + 1} periodos para mostrar la primera fila PMC({k}).
-                            </p>
-                          ) : (
-                            <div
-                              data-lenis-prevent
-                              className="max-h-56 overflow-y-auto rounded-xl border border-subtle bg-surface divide-y divide-[var(--border-subtle)] font-mono text-xs tabular-nums"
-                            >
-                              {items.map((item, idx) => (
+                          <div
+                            data-lenis-prevent
+                            className="max-h-56 overflow-y-auto rounded-xl border border-subtle bg-surface divide-y divide-[var(--border-subtle)] font-mono text-xs tabular-nums"
+                          >
+                            {maResult.rows.map((row) => {
+                              const window = windowsByPosition.get(row.periodNumber);
+                              const value = row.cma[k];
+                              return (
                                 <div
-                                  key={idx}
+                                  key={row.periodNumber}
                                   className="flex items-center justify-between gap-2 px-3 py-2"
                                 >
-                                  <span className="text-muted">
-                                    fila {item.centerPosition} · {item.spanLabel}
+                                  <span className={value === null ? 'text-muted/50' : 'text-muted'}>
+                                    fila {row.periodNumber} · {window ? window.spanLabel : 'sin ventana'}
                                   </span>
-                                  <span className="font-semibold text-primary">
-                                    {formatCell(item.value)}
+                                  <span
+                                    className={
+                                      value === null
+                                        ? 'font-semibold text-muted/40'
+                                        : 'font-semibold text-primary'
+                                    }
+                                  >
+                                    {formatCell(value)}
                                   </span>
                                 </div>
-                              ))}
-                            </div>
-                          )}
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     })}

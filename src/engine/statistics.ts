@@ -1,4 +1,4 @@
-import { computeLinearTrendParams } from './movingAverages.ts';
+import { computeAllMovingAverages, computeLinearTrendParams } from './movingAverages.ts';
 import {
   ComponentDiagnostic,
   MovingAverageOrder,
@@ -6,6 +6,8 @@ import {
   PatternDiagnosis,
   PeriodType,
   PresenceLevel,
+  SeriesPatternClassification,
+  SeriesPatternLabel,
   SeriesStatistics,
   TimeSeriesDataset,
 } from './types.ts';
@@ -139,6 +141,68 @@ function presenceFromScore(score: number, high = 0.58, moderate = 0.30, low = 0.
   if (score >= moderate) return 'Moderado';
   if (score >= low) return 'Bajo';
   return 'No evidente';
+}
+
+const SERIES_PATTERN_LABELS: Record<ComponentDiagnostic['component'], SeriesPatternLabel> = {
+  ciclico: 'Cíclico',
+  estacional: 'Estacional',
+  aleatorio: 'Aleatorio',
+};
+
+export function getDominantPattern(diagnosis: PatternDiagnosis): SeriesPatternClassification {
+  const candidates: SeriesPatternClassification[] = [
+    {
+      component: 'estacional',
+      label: SERIES_PATTERN_LABELS.estacional,
+      score: diagnosis.estacional.score,
+    },
+    {
+      component: 'ciclico',
+      label: SERIES_PATTERN_LABELS.ciclico,
+      score: diagnosis.ciclico.score,
+    },
+    {
+      component: 'aleatorio',
+      label: SERIES_PATTERN_LABELS.aleatorio,
+      score: diagnosis.aleatorio.score,
+    },
+  ];
+
+  if (diagnosis.predominant !== 'mixto') {
+    const dominant = candidates.find((candidate) => candidate.component === diagnosis.predominant);
+    if (dominant) return dominant;
+  }
+
+  return [...candidates].sort((a, b) => b.score - a.score)[0];
+}
+
+export function classifyMovingAverageSeries(
+  dataset: TimeSeriesDataset,
+  maResult: MovingAverageResult,
+  mode: 'pms' | 'pmc',
+  order: MovingAverageOrder,
+): SeriesPatternClassification | null {
+  const points = maResult.rows.flatMap((row) => {
+    const value = mode === 'pms' ? row.smaEnd[order] : row.cma[order];
+    return value === null
+      ? []
+      : [{ id: `${mode}-${order}-${row.index}`, label: row.label, value }];
+  });
+
+  if (points.length < 3) return null;
+
+  const seriesLabel = mode === 'pms' ? `PMS(${order})` : formatPmcName(order);
+  const syntheticDataset: TimeSeriesDataset = {
+    ...dataset,
+    title: `${dataset.title} · ${seriesLabel}`,
+    points,
+  };
+  const syntheticStats = analyzeSeriesStatistics(
+    syntheticDataset,
+    computeAllMovingAverages(points),
+  );
+
+  return getDominantPattern(syntheticStats.heuristicDiagnosis);
 }
 
 export function analyzeSeriesStatistics(

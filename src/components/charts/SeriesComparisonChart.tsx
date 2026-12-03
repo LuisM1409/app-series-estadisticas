@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -11,18 +11,29 @@ import {
 import {
   MovingAverageOrder,
   MovingAverageResult,
+  PatternDiagnosis,
+  SeriesPatternClassification,
   TimeSeriesDataset,
 } from '../../engine/types.ts';
+import { classifyMovingAverageSeries, getDominantPattern } from '../../engine/statistics.ts';
 import { ORDER_COLORS, PeriodFilterBar } from '../common/PeriodFilterBar.tsx';
 
 interface SeriesComparisonChartProps {
   dataset: TimeSeriesDataset;
   maResult: MovingAverageResult;
+  diagnosis: PatternDiagnosis;
   selectedOrders: MovingAverageOrder[];
   onToggleOrder: (order: MovingAverageOrder) => void;
 }
 
 type ChartMaMode = 'pms' | 'pmc' | 'both';
+
+interface SeriesClassificationBadge {
+  key: string;
+  name: string;
+  color: string;
+  classification: SeriesPatternClassification | null;
+}
 
 interface ChartDatum {
   label: string;
@@ -49,6 +60,7 @@ function formatPmcName(order: MovingAverageOrder): string {
 export function SeriesComparisonChart({
   dataset,
   maResult,
+  diagnosis,
   selectedOrders,
   onToggleOrder,
 }: SeriesComparisonChartProps) {
@@ -57,6 +69,38 @@ export function SeriesComparisonChart({
   const [showForecast, setShowForecast] = useState<boolean>(true);
 
   const sortedOrders = [...selectedOrders].sort((a, b) => a - b);
+
+  const seriesClassifications = useMemo<SeriesClassificationBadge[]>(() => {
+    const badges: SeriesClassificationBadge[] = [
+      {
+        key: 'original',
+        name: 'Serie Y_t',
+        color: 'var(--series-raw)',
+        classification: getDominantPattern(diagnosis),
+      },
+    ];
+
+    for (const order of [...selectedOrders].sort((a, b) => a - b)) {
+      if (maMode === 'pms' || maMode === 'both') {
+        badges.push({
+          key: `pms-${order}`,
+          name: `PMS(${order})`,
+          color: ORDER_COLORS[order],
+          classification: classifyMovingAverageSeries(dataset, maResult, 'pms', order),
+        });
+      }
+      if (maMode === 'pmc' || maMode === 'both') {
+        badges.push({
+          key: `pmc-${order}`,
+          name: formatPmcName(order),
+          color: ORDER_COLORS[order],
+          classification: classifyMovingAverageSeries(dataset, maResult, 'pmc', order),
+        });
+      }
+    }
+
+    return badges;
+  }, [dataset, diagnosis, maMode, maResult, selectedOrders]);
 
   const data: ChartDatum[] = maResult.rows.map((row, idx) => {
     const isLast = idx === maResult.rows.length - 1;
@@ -317,6 +361,32 @@ export function SeriesComparisonChart({
                 : `PMS(${order})`}
           </span>
         ))}
+      </div>
+
+      {/* Classification badges keep the exact color of each active series */}
+      <div className="space-y-2 border-t border-subtle pt-3">
+        <span className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+          Clasificación por serie activa
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {seriesClassifications.map((badge) => (
+            <span
+              key={badge.key}
+              className="inline-flex items-center gap-2 rounded-lg border bg-surface px-2.5 py-1.5 font-mono text-[11px]"
+              style={{ borderColor: badge.color }}
+            >
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: badge.color }}
+              />
+              <span className="text-muted">{badge.name}</span>
+              <span className="font-semibold" style={{ color: badge.color }}>
+                {badge.classification ? badge.classification.label : 'Sin datos'}
+              </span>
+            </span>
+          ))}
+        </div>
       </div>
     </section>
   );

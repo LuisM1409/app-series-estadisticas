@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { computeAllMovingAverages, computeCenteredMA, computeTrailingSMA } from '../src/engine/movingAverages.ts';
-import { analyzeSeriesStatistics } from '../src/engine/statistics.ts';
+import {
+  analyzeSeriesStatistics,
+  classifyMovingAverageSeries,
+  getDominantPattern,
+} from '../src/engine/statistics.ts';
 import { EXAMPLE_PRESETS } from '../src/engine/presets.ts';
 import { TimeSeriesPoint } from '../src/engine/types.ts';
 
@@ -83,6 +87,49 @@ describe('Motor de Promedios Móviles (PMS y PMC)', () => {
     expect(res.rows[3].cma[6]).toBe(22);
     expect(res.rows[4].cma[6]).toBe(26);
     expect(res.rows[5].cma[6]).toBeNull();
+  });
+
+  it('mantiene valores, posiciones y cobertura idénticos en las vistas PMC pares', () => {
+    for (const preset of EXAMPLE_PRESETS) {
+      const res = computeAllMovingAverages(preset.dataset.points);
+      for (const order of [4, 6] as const) {
+        const windows = res.intermediateEvenMAs[order];
+        const populatedRows = res.rows
+          .map((row, index) => ({ row, index }))
+          .filter(({ row }) => row.cma[order] !== null);
+
+        expect(windows).toHaveLength(populatedRows.length);
+        expect(windows.map((item) => item.centerPosition - 1)).toEqual(
+          populatedRows.map(({ index }) => index),
+        );
+        windows.forEach((item) => {
+          expect(res.rows[item.centerPosition - 1].cma[order]).toBe(item.value);
+        });
+      }
+    }
+  });
+
+  it('clasifica cada serie activa PMS/PMC con una de las tres categorías visibles', () => {
+    const preset = EXAMPLE_PRESETS.find((p) => p.id === 'ciclo-industrial-20t')!;
+    const res = computeAllMovingAverages(preset.dataset.points);
+    const stats = analyzeSeriesStatistics(preset.dataset, res);
+
+    expect(getDominantPattern(stats.heuristicDiagnosis).label).toBe('Cíclico');
+
+    for (const order of [4, 6] as const) {
+      for (const mode of ['pms', 'pmc'] as const) {
+        const classification = classifyMovingAverageSeries(
+          preset.dataset,
+          res,
+          mode,
+          order,
+        );
+        expect(classification).not.toBeNull();
+        expect(['Cíclico', 'Estacional', 'Aleatorio']).toContain(
+          classification?.label,
+        );
+      }
+    }
   });
 
   it('maneja ceros y series cortas sin errores ni NaN', () => {

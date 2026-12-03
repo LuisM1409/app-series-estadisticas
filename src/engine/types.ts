@@ -82,6 +82,14 @@ export interface PatternDiagnosis {
   providerLabel?: string;
 }
 
+export type SeriesPatternLabel = 'Cíclico' | 'Estacional' | 'Aleatorio';
+
+export interface SeriesPatternClassification {
+  component: ComponentDiagnostic['component'];
+  label: SeriesPatternLabel;
+  score: number;
+}
+
 export interface SeriesStatistics {
   count: number;
   min: { label: string; value: number };
